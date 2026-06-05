@@ -87,3 +87,71 @@ export type AudioAsset = {
   mime_type: string;
   created_at: string;
 };
+
+export type User = {
+  id: string;
+  email: string;
+  display_name: string;
+  role: string;
+  status: string;
+};
+
+export type UserProfile = {
+  native_language: string;
+  target_level: string;
+  goals: string[];
+  industry: string | null;
+  accent_preference: string;
+  daily_minutes_goal: number;
+};
+
+export type UserSettings = {
+  save_audio: boolean;
+  correction_mode: string;
+  preferred_voice: string;
+  ui_language: string;
+};
+
+export type LearningPathItem = {
+  id: string;
+  title: string;
+  current_step: number;
+  plan: Array<Record<string, unknown>>;
+};
+
+export type ReviewTaskItem = {
+  id: string;
+  title: string;
+  status: string;
+  task_type: string;
+};
+
+export type DailyTaskItem = {
+  id: string;
+  title: string;
+  status: string;
+  points: number;
+};
+
+export type MistakeItem = {
+  id: string;
+  category: string;
+  original: string;
+  corrected: string;
+  note: string;
+  status: string;
+};
+
+export type VocabularyItem = {
+  id: string;
+  phrase: string;
+  translation: string;
+  example_sentence: string;
+  mastery: number;
+};
+
+export type LearningPathResponse = {
+  learning_paths: LearningPathItem[];
+  review_tasks: ReviewTaskItem[];
+  daily_tasks: DailyTaskItem[];
+};

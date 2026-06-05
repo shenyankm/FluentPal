@@ -1,4 +1,16 @@
-import type { ApiEnvelope, AudioAsset, PracticeSession, Report, Scenario, Turn } from "@/types/api";
+import type {
+  ApiEnvelope,
+  AudioAsset,
+  DailyTaskItem,
+  LearningPathResponse,
+  MistakeItem,
+  PracticeSession,
+  Report,
+  Scenario,
+  Turn,
+  User,
+  VocabularyItem,
+} from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -99,6 +111,26 @@ export async function uploadSessionAudio(sessionId: string, audio: Blob, duratio
 
 export async function history(): Promise<PracticeSession[]> {
   return apiFetch<PracticeSession[]>("/api/v1/history");
+}
+
+export async function me(): Promise<User> {
+  return apiFetch<User>("/api/v1/me");
+}
+
+export async function getLearningPath(): Promise<LearningPathResponse> {
+  return apiFetch<LearningPathResponse>("/api/v1/learning-path");
+}
+
+export async function getDailyTasks(): Promise<DailyTaskItem[]> {
+  return apiFetch<DailyTaskItem[]>("/api/v1/daily-tasks");
+}
+
+export async function getMistakes(): Promise<MistakeItem[]> {
+  return apiFetch<MistakeItem[]>("/api/v1/mistakes");
+}
+
+export async function getVocabulary(): Promise<VocabularyItem[]> {
+  return apiFetch<VocabularyItem[]>("/api/v1/vocabulary");
 }
 
 export function wsUrl(path: string, token: string): string {
