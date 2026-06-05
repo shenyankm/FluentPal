@@ -79,11 +79,24 @@ def test_full_user_practice_flow() -> None:
         asset_list = client.get(f"/api/v1/practice/sessions/{session['id']}/audio-assets", headers=headers)
         assert asset_list.status_code == 200, asset_list.text
         assert asset_list.json()["data"][0]["id"] == asset["id"]
+        manual_turn = client.post(
+            f"/api/v1/practice/sessions/{session['id']}/turns",
+            headers=headers,
+            json={"speaker": "user", "text": "I want improve my English for interviews."},
+        )
+        assert manual_turn.status_code == 200, manual_turn.text
+        manual_data = manual_turn.json()["data"]
+        assert manual_data["user_turn"]["speaker"] == "user"
+        assert manual_data["ai_turn"]["speaker"] == "ai"
+        assert manual_data["correction"]["turn_id"] == manual_data["user_turn"]["id"]
+        turns_response = client.get(f"/api/v1/practice/sessions/{session['id']}/turns", headers=headers)
+        assert [item["speaker"] for item in turns_response.json()["data"]] == ["user", "ai"]
         report_response = client.patch(f"/api/v1/practice/sessions/{session['id']}/end", headers=headers)
         assert report_response.status_code == 200, report_response.text
         report = report_response.json()["data"]
         assert report["overall_score"] >= 0
         assert report["dimension_scores"]
+        assert report["top_corrections"]
         assert client.get("/api/v1/history", headers=headers).json()["data"]
 
 

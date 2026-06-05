@@ -76,6 +76,12 @@ export type Turn = {
   created_at: string;
 };
 
+export type PracticeTurn = {
+  user_turn: Turn;
+  ai_turn: Turn;
+  correction: Correction;
+};
+
 export type AudioAsset = {
   id: string;
   user_id: string;

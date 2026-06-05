@@ -7,6 +7,7 @@ from backend.app.schemas.practice import CorrectionOut as CorrectionOut
 from backend.app.schemas.practice import CreateSessionOut as CreateSessionOut
 from backend.app.schemas.practice import PracticeSessionIn as PracticeSessionIn
 from backend.app.schemas.practice import PracticeSessionOut as PracticeSessionOut
+from backend.app.schemas.practice import PracticeTurnOut as PracticeTurnOut
 from backend.app.schemas.practice import RealtimeEvent as RealtimeEvent
 from backend.app.schemas.practice import RealtimeTokenOut as RealtimeTokenOut
 from backend.app.schemas.practice import ReportOut as ReportOut
@@ -40,6 +41,7 @@ __all__ = [
     "PhraseOut",
     "PracticeSessionIn",
     "PracticeSessionOut",
+    "PracticeTurnOut",
     "ProfileIn",
     "PromptIn",
     "PromptOut",

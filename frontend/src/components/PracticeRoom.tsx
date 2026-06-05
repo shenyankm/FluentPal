@@ -16,11 +16,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
-import { endSession, getToken, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
+import { endSession, getToken, mediaUrl, sendPracticeTurn, uploadSessionAudio, wsUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Correction, Report } from "@/types/api";
 
 type Message = { speaker: "user" | "ai" | "system"; text: string; textKey?: TranslationKey };
+const fallbackAiText = "Good. Now add one specific result so your answer sounds stronger.";
 
 export function PracticeRoom() {
   const params = useParams<{ sessionId: string }>();
@@ -173,32 +174,52 @@ export function PracticeRoom() {
     setStatusKey("practiceRoom.status.micStreaming");
   }
 
-  function sendTurn() {
+  function createLocalCorrection(text: string): Correction {
+    const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `local-${Date.now()}`;
+    return {
+      id,
+      session_id: params.sessionId,
+      turn_id: null,
+      error_type: "expression",
+      severity: 2,
+      original: text,
+      corrected: text.replace("want improve", "want to improve"),
+      better_expression: "I am working on improving my spoken English.",
+      explanation_zh: "want 后面通常接 to do；working on 更自然。",
+      practice_sentence: "I am working on improving my spoken English for interviews.",
+      should_interrupt: false,
+      status: "open",
+    };
+  }
+
+  function appendFallbackTurn(text: string, aiText: string, correction: Correction) {
+    setMessages((current) => [
+      ...current,
+      { speaker: "user", text },
+      { speaker: "ai", text: aiText },
+    ]);
+    setCorrections((current) => [correction, ...current]);
+  }
+
+  async function sendTurn() {
+    const text = draft;
     if (socket.current?.readyState === WebSocket.OPEN) {
-      socket.current.send(JSON.stringify({ type: "audio.append", payload: { text: draft } }));
-    } else {
-      setMessages((current) => [
-        ...current,
-        { speaker: "user", text: draft },
-        { speaker: "ai", text: "Good. Now add one specific result so your answer sounds stronger." },
-      ]);
-      setCorrections((current) => [
-        {
-          id: crypto.randomUUID(),
-          session_id: params.sessionId,
-          turn_id: null,
-          error_type: "expression",
-          severity: 2,
-          original: draft,
-          corrected: draft.replace("want improve", "want to improve"),
-          better_expression: "I am working on improving my spoken English.",
-          explanation_zh: "want 后面通常接 to do；working on 更自然。",
-          practice_sentence: "I am working on improving my spoken English for interviews.",
-          should_interrupt: false,
-          status: "open",
-        },
-        ...current,
-      ]);
+      socket.current.send(JSON.stringify({ type: "audio.append", payload: { text } }));
+      return;
+    }
+
+    if (params.sessionId === "demo-session") {
+      appendFallbackTurn(text, fallbackAiText, createLocalCorrection(text));
+      return;
+    }
+
+    try {
+      const data = await sendPracticeTurn(params.sessionId, text);
+      appendFallbackTurn(data.user_turn.text, data.ai_turn.text, data.correction);
+      setStatusKey("practiceRoom.status.fallbackSaved");
+    } catch {
+      appendFallbackTurn(text, fallbackAiText, createLocalCorrection(text));
+      setStatusKey("practiceRoom.status.fallbackLocalOnly");
     }
   }
 
@@ -326,7 +347,7 @@ export function PracticeRoom() {
                 <FieldDescription>{t("practiceRoom.turn.helper")}</FieldDescription>
                 <Textarea id="practice-turn" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-28" />
               </Field>
-              <Button onClick={sendTurn}>
+              <Button onClick={() => void sendTurn()}>
                 <Send data-icon="inline-start" />
                 {t("practiceRoom.turn.send")}
               </Button>

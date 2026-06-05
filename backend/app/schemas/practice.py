@@ -86,6 +86,12 @@ class CorrectionOut(BaseModel):
     status: str
 
 
+class PracticeTurnOut(BaseModel):
+    user_turn: TurnOut
+    ai_turn: TurnOut
+    correction: CorrectionOut
+
+
 class ReportOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

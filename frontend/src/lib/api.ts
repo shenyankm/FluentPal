@@ -1,4 +1,4 @@
-import type { ApiEnvelope, AudioAsset, PracticeSession, Report, Scenario, Turn } from "@/types/api";
+import type { ApiEnvelope, AudioAsset, PracticeSession, PracticeTurn, Report, Scenario, Turn } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -73,6 +73,13 @@ export async function createSession(scenario: Scenario): Promise<{ session: Prac
 
 export async function endSession(sessionId: string): Promise<Report> {
   return apiFetch<Report>(`/api/v1/practice/sessions/${sessionId}/end`, { method: "PATCH" });
+}
+
+export async function sendPracticeTurn(sessionId: string, text: string): Promise<PracticeTurn> {
+  return apiFetch<PracticeTurn>(`/api/v1/practice/sessions/${sessionId}/turns`, {
+    method: "POST",
+    body: JSON.stringify({ speaker: "user", text }),
+  });
 }
 
 export async function sessionReport(sessionId: string): Promise<Report> {

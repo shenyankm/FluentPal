@@ -1,17 +1,15 @@
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.ai.bailian import BailianClient
 from backend.app.ai.realtime import BailianRealtimeClient
-from backend.app.api.v1.common import add_audit, ensure_session_owner, next_turn_index
+from backend.app.api.v1.common import add_audit, ensure_session_owner
 from backend.app.api.v1.practice import ensure_report
-from backend.app.core.config import get_settings
 from backend.app.core.security import decode_access_token
-from backend.app.db.models import ConversationTurn, Correction, MistakeItem, ModelCallLog, PracticeSession, TranscriptSegment, User, utcnow
+from backend.app.db.models import User, utcnow
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.schemas import CorrectionOut, ReportOut
+from backend.app.services.practice_turns import DEFAULT_AI_TEXT, create_practice_turn_exchange
 
 router = APIRouter()
 
@@ -42,7 +40,7 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
                 payload = event.get("payload", {})
                 if event_type == "audio.append":
                     text = str(payload.get("text") or "I want improve my English for interviews.")
-                    ai_text = "Good. Now add one specific result so your answer sounds stronger."
+                    ai_text = DEFAULT_AI_TEXT
                     realtime_events: list[dict[str, Any]] = []
                     audio_payload = payload.get("audio")
                     if isinstance(audio_payload, str) and audio_payload:
@@ -53,20 +51,7 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
                                 ai_text = "".join(transcript_delta)
                         except Exception:
                             realtime_events = []
-                    user_turn = ConversationTurn(
-                        session_id=session.id,
-                        turn_index=await next_turn_index(db, session.id),
-                        speaker="user",
-                        text=text,
-                        metadata_json={"source": "websocket", "audio_chunk": bool(payload.get("audio"))},
-                    )
-                    db.add(user_turn)
-                    await db.flush()
-                    db.add(TranscriptSegment(session_id=session.id, turn_id=user_turn.id, speaker="user", text=text, confidence=0.86))
-                    correction = await create_correction(db, user, session, user_turn)
-                    ai_turn = ConversationTurn(session_id=session.id, turn_index=await next_turn_index(db, session.id), speaker="ai", text=ai_text)
-                    db.add(ai_turn)
-                    db.add(TranscriptSegment(session_id=session.id, turn_id=ai_turn.id, speaker="ai", text=ai_text, confidence=1.0))
+                    _user_turn, _ai_turn, correction = await create_practice_turn_exchange(db, user, session, text=text, source="websocket", ai_text=ai_text, audio_chunk=bool(payload.get("audio")))
                     await db.commit()
                     await websocket.send_json({"type": "input.transcript.delta", "payload": {"text": text}})
                     await websocket.send_json({"type": "ai.text.delta", "payload": {"text": ai_text}})
@@ -91,29 +76,3 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
                     await websocket.send_json({"type": "pong", "payload": {"received": event_type}})
         except WebSocketDisconnect:
             return
-
-
-async def create_correction(db: AsyncSession, user: User, session: PracticeSession, turn: ConversationTurn) -> Correction:
-    data = await BailianClient().chat_json(
-        purpose="correction",
-        messages=[{"role": "system", "content": "Return structured correction JSON."}, {"role": "user", "content": turn.text}],
-    )
-    errors = data.get("errors") or []
-    first = errors[0] if errors else {}
-    correction = Correction(
-        user_id=user.id,
-        session_id=session.id,
-        turn_id=turn.id,
-        error_type=str(first.get("error_type", "expression")),
-        severity=int(first.get("severity", 1)),
-        original=str(first.get("original", turn.text)),
-        corrected=str(first.get("corrected", turn.text)),
-        better_expression=str(first.get("better_expression", "")),
-        explanation_zh=str(first.get("explanation_zh", "")),
-        practice_sentence=str(first.get("practice_sentence", "")),
-        should_interrupt=bool(first.get("should_interrupt", False)),
-    )
-    db.add(correction)
-    db.add(MistakeItem(user_id=user.id, correction_id=correction.id, category=correction.error_type, original=correction.original, corrected=correction.corrected, note=correction.explanation_zh))
-    db.add(ModelCallLog(user_id=user.id, session_id=session.id, turn_id=turn.id, model_name=get_settings().aliyun_bailian_text_model, call_type="correction", status="success"))
-    return correction

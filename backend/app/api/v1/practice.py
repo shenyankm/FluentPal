@@ -10,18 +10,22 @@ from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, next_turn_index, scalar_first, scalars_all, serialize_many
 from backend.app.core.config import get_settings
 from backend.app.core.security import create_access_token
-from backend.app.db.models import AudioAsset, ConversationTurn, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
+from backend.app.db.models import AudioAsset, ConversationTurn, Correction, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
 from backend.app.db.session import get_db
 from backend.app.schemas import (
     APIEnvelope,
     AudioAssetOut,
+    CorrectionOut,
     CreateSessionOut,
     PracticeSessionIn,
     PracticeSessionOut,
+    PracticeTurnOut,
     RealtimeTokenOut,
     ReportOut,
+    TurnIn,
     TurnOut,
 )
+from backend.app.services.practice_turns import create_practice_turn_exchange
 from backend.app.services.storage import StorageService
 
 router = APIRouter()
@@ -120,6 +124,21 @@ async def list_turns(session_id: str, current_user: Annotated[User, Depends(get_
     return envelope(serialize_many(turns, TurnOut))
 
 
+@router.post("/practice/sessions/{session_id}/turns", response_model=APIEnvelope)
+async def create_manual_turn(session_id: str, payload: TurnIn, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
+    session = await ensure_session_owner(db, session_id, current_user)
+    text = payload.text.strip()
+    if payload.speaker != "user" or not text:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_manual_turn")
+    session.status = "active"
+    session.started_at = session.started_at or utcnow()
+    user_turn, ai_turn, correction = await create_practice_turn_exchange(db, current_user, session, text=text, source="manual_text")
+    add_audit(db, current_user, "practice.turn.manual_text", "practice_session", session.id, {"turn_id": user_turn.id})
+    await db.commit()
+    data = PracticeTurnOut(user_turn=TurnOut.model_validate(user_turn), ai_turn=TurnOut.model_validate(ai_turn), correction=CorrectionOut.model_validate(correction))
+    return envelope(data.model_dump(mode="json"))
+
+
 @router.get("/practice/sessions/{session_id}/transcripts", response_model=APIEnvelope)
 async def list_transcripts(session_id: str, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
     await ensure_session_owner(db, session_id, current_user)
@@ -160,6 +179,19 @@ async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) 
         purpose="report",
         messages=[{"role": "system", "content": "Return a JSON English speaking practice report."}, {"role": "user", "content": transcript or "No transcript available."}],
     )
+    corrections = await scalars_all(db, select(Correction).where(Correction.session_id == session.id).order_by(Correction.created_at.desc()))
+    top_corrections = report_json.get("top_corrections") or [
+        {
+            "error_type": correction.error_type,
+            "severity": correction.severity,
+            "original": correction.original,
+            "corrected": correction.corrected,
+            "better_expression": correction.better_expression,
+            "explanation_zh": correction.explanation_zh,
+            "practice_sentence": correction.practice_sentence,
+        }
+        for correction in corrections[:5]
+    ]
     report = SessionReport(
         user_id=user.id,
         session_id=session.id,
@@ -170,7 +202,7 @@ async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) 
         summary_en=str(report_json.get("summary_en", "")),
         strengths=report_json.get("strengths", []),
         weaknesses=report_json.get("weaknesses", []),
-        top_corrections=report_json.get("top_corrections", []),
+        top_corrections=top_corrections,
         recommended_phrases=report_json.get("recommended_phrases", []),
         next_actions=report_json.get("next_actions", []),
     )
