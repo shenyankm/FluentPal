@@ -15,7 +15,7 @@ from backend.app.services.storage import StorageService
 async def verify_bailian() -> bool:
     settings = get_settings()
     if not settings.bailian_api_key:
-        print("bailian: skipped, DASHSCOPE_API_KEY or ALIYUN_BAILIAN_API_KEY is not set")
+        print("bailian: skipped, DASHSCOPE_API_KEY is not set")
         return False
     url = f"{settings.aliyun_bailian_endpoint.rstrip('/')}/chat/completions"
     async with httpx.AsyncClient(timeout=30) as client:
@@ -46,7 +46,7 @@ async def verify_bailian() -> bool:
 async def verify_realtime() -> bool:
     settings = get_settings()
     if not settings.bailian_api_key:
-        print("realtime: skipped, DASHSCOPE_API_KEY or ALIYUN_BAILIAN_API_KEY is not set")
+        print("realtime: skipped, DASHSCOPE_API_KEY is not set")
         return False
     audio_base64 = __import__("base64").b64encode(b"\x00\x00" * 16000).decode("ascii")
     events = await BailianRealtimeClient().single_turn(audio_base64)

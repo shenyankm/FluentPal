@@ -26,7 +26,7 @@ infra/     # Docker Compose and local infrastructure
 
 Use `.env.example` as the environment-variable contract. Copy it to a local `.env` file or service-specific env file and replace placeholders locally. Real secrets must never be committed.
 
-The Bailian/DashScope API key must be provided through a local environment variable such as `DASHSCOPE_API_KEY` or `ALIYUN_BAILIAN_API_KEY`. Do not write real keys into committed files.
+The Bailian/DashScope API key must be provided through the local `DASHSCOPE_API_KEY` environment variable. Do not write real keys into committed files.
 
 ## Local Development
 

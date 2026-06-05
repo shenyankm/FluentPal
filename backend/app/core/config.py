@@ -26,9 +26,7 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 600
 
     dashscope_api_key: str | None = Field(default=None, repr=False)
-    aliyun_bailian_api_key: str | None = Field(default=None, repr=False)
     aliyun_bailian_endpoint: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    aliyun_bailian_app_id: str | None = None
     aliyun_bailian_text_model: str = "qwen-plus"
     aliyun_bailian_speech_model: str = "qwen3-asr-flash-realtime"
     aliyun_bailian_realtime_model: str = "qwen3.5-omni-flash-realtime"
@@ -49,7 +47,7 @@ class Settings(BaseSettings):
 
     @property
     def bailian_api_key(self) -> str | None:
-        return self.aliyun_bailian_api_key or self.dashscope_api_key
+        return self.dashscope_api_key
 
 
 @lru_cache
