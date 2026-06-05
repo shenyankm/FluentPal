@@ -5,7 +5,6 @@ os.environ["DATABASE_URL"] = "sqlite:///./test_fluentpal.db"
 os.environ["JWT_SECRET"] = "test-secret"
 for key in [
     "DASHSCOPE_API_KEY",
-    "ALIYUN_BAILIAN_API_KEY",
     "ALIYUN_OSS_ENDPOINT",
     "ALIYUN_OSS_BUCKET",
     "ALIYUN_OSS_ACCESS_KEY_ID",

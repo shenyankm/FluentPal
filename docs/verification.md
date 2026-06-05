@@ -90,6 +90,5 @@ Additional runtime checks to run after starting the standard dev ports:
 The user-provided model key is not written to committed files. The backend reads model keys from local environment variables:
 
 - `DASHSCOPE_API_KEY`
-- `ALIYUN_BAILIAN_API_KEY`
 
 The repository scan found no committed `sk-...` key pattern.
