@@ -53,9 +53,10 @@ footer
 - Each PR must do exactly one thing: implement or modify a single feature or concern.
 - Prefer small, fine-grained PRs. Split large features into multiple independent PRs and submit them step by step.
 - The PR title must use the same English Conventional Commit subject format as commits: `type(scope): subject`.
+- The PR title scope is required. Do not omit the parenthesized scope; use a concise repository area such as `ci`, `actions`, `docs`, `frontend`, `backend`, `auth`, `admin`, or `i18n`.
 - PR title types must come from the commit type list above.
 - PR title subjects must be imperative, start lowercase after the colon, omit the trailing period, and stay around 50 characters when practical.
-- Do not use sentence-style or title-case PR titles such as `Fix admin model settings editor request shape`; use `fix(admin): align model settings with backend contract`.
+- Do not use sentence-style, title-case, or scope-less PR titles such as `Fix admin model settings editor request shape` or `ci: verify backend checks against PostgreSQL`; use `fix(admin): align model settings with backend contract` or `ci(actions): verify backend checks against PostgreSQL`.
 - The PR description must include the feature description, usage, implementation approach, and test method.
 - A PR is invalid if its description is blank or seriously mismatches the actual code changes.
 - A PR is invalid if it adds or uses a third-party library, framework, SDK, or service integration without updating `README.md` with dependency and original-work notes.

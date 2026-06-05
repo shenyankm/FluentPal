@@ -1,21 +1,22 @@
-## 标题说明
+## PR Title
 
-<!-- 用一句话说明本 PR 新增或修改了什么。标题和正文都不能留空。 -->
+<!-- Required format: type(scope): subject. The scope is required. Example: ci(actions): verify backend checks against PostgreSQL. Do not use scope-less titles such as "ci: verify backend checks against PostgreSQL". -->
 
-## 功能描述
+## Feature Description
 
-<!-- 说明该功能的作用、面向的使用场景，以及用户如何使用。 -->
+<!-- Explain what this PR adds or changes, the use case, and how it is used. -->
 
-## 实现思路
+## Implementation Approach
 
-<!-- 简要说明技术选型、核心实现逻辑、关键权衡。 -->
+<!-- Summarize the technical approach, core implementation logic, and important tradeoffs. -->
 
-## 测试方式
+## Testing Method
 
-<!-- 写明如何验证该功能正常运行。包含命令、页面路径、接口、截图或录屏证据。 -->
+<!-- Include the commands, routes, APIs, screenshots, or recordings used to verify the change. -->
 
-## 检查清单
+## Checklist
 
-- [ ] 已补充或更新必要文档。
-- [ ] 已运行必要的 lint、typecheck、test 或构建检查。
-- [ ] 未提交真实密钥、令牌、私钥或本地 `.env` 文件。
+- [ ] The PR title follows `type(scope): subject` and includes a required scope.
+- [ ] Necessary documentation was added or updated.
+- [ ] Required lint, typecheck, test, or build checks were run.
+- [ ] No real secrets, tokens, private keys, or local `.env` files were committed.
