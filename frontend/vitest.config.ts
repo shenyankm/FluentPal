@@ -5,7 +5,6 @@ export default defineConfig({
     jsx: "automatic",
   },
   test: {
-    environment: "jsdom",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
   },
   resolve: {

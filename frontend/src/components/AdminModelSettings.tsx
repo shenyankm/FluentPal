@@ -106,6 +106,13 @@ export function AdminModelSettings() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {loading && rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-muted-foreground">
+                    Loading model settings...
+                  </TableCell>
+                </TableRow>
+              ) : null}
               {rows.map((row) => {
                 const key = rowKey(row);
                 const draft = drafts[key] ?? "";

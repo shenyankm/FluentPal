@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +36,14 @@ describe("AdminModelSettings", () => {
 
   beforeEach(() => {
     mockApiFetch.mockReset();
+  });
+
+  it("shows loading feedback during the initial request", () => {
+    mockApiFetch.mockImplementationOnce(() => new Promise(() => {}));
+
+    render(<AdminModelSettings />);
+
+    expect(screen.getByText("Loading model settings...")).toBeTruthy();
   });
 
   it("renders model settings without generic CRUD actions", async () => {
