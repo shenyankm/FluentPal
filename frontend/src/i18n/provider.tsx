@@ -20,17 +20,35 @@ function formatMessage(template: string, values?: TranslationValues) {
   return template.replace(/\{(\w+)\}/g, (match, key) => String(values[key] ?? match));
 }
 
+function readStoredLocale(): Locale | null {
+  try {
+    const stored = window.localStorage.getItem(localeStorageKey);
+    return isLocale(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredLocale(locale: Locale) {
+  try {
+    window.localStorage.setItem(localeStorageKey, locale);
+  } catch {
+    // Storage can be disabled in private or locked-down browser contexts.
+  }
+}
+
 function detectLocale(): Locale {
   if (typeof window === "undefined") {
     return defaultLocale;
   }
 
-  const stored = window.localStorage.getItem(localeStorageKey);
-  if (isLocale(stored)) {
+  const stored = readStoredLocale();
+  if (stored) {
     return stored;
   }
 
-  const prefersChinese = window.navigator.languages.some((language) => language.toLowerCase().startsWith("zh"));
+  const languages = window.navigator.languages.length > 0 ? window.navigator.languages : [window.navigator.language];
+  const prefersChinese = languages.some((language) => language.toLowerCase().startsWith("zh"));
   return prefersChinese ? "zh-CN" : defaultLocale;
 }
 
@@ -51,7 +69,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    window.localStorage.setItem(localeStorageKey, locale);
+    writeStoredLocale(locale);
   }, [locale]);
 
   const setLocale = useCallback((nextLocale: Locale) => {
@@ -74,4 +92,3 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 export function useI18n() {
   return useContext(I18nContext);
 }
-

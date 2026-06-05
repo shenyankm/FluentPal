@@ -13,6 +13,12 @@ import { useI18n } from "@/i18n";
 import { createSession, scenarios } from "@/lib/api";
 import type { Scenario } from "@/types/api";
 
+type ScenarioError = { message: string } | { key: "scenarios.errorFallback" };
+
+function scenarioError(err: unknown): ScenarioError {
+  return err instanceof Error ? { message: err.message } : { key: "scenarios.errorFallback" };
+}
+
 export function ScenarioList() {
   const router = useRouter();
   const { t } = useI18n();
@@ -35,12 +41,13 @@ export function ScenarioList() {
     [t],
   );
   const [items, setItems] = useState<Scenario[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ScenarioError | null>(null);
   const displayItems = items ?? fallbackScenarios;
+  const errorMessage = error ? ("message" in error ? error.message : t(error.key)) : null;
 
   useEffect(() => {
-    scenarios().then(setItems).catch((err) => setError(err instanceof Error ? err.message : t("scenarios.errorFallback")));
-  }, [t]);
+    scenarios().then(setItems).catch((err) => setError(scenarioError(err)));
+  }, []);
 
   async function start(scenario: Scenario) {
     if (scenario.id === "demo") {
@@ -53,10 +60,10 @@ export function ScenarioList() {
 
   return (
     <div className="flex flex-col gap-4">
-      {error ? (
+      {errorMessage ? (
         <Alert>
           <Target />
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}
       <div className="grid gap-4 md:grid-cols-3">

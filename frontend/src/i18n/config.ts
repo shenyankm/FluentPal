@@ -9,4 +9,3 @@ export const localeStorageKey = "fluentpal_locale";
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && supportedLocales.includes(value as Locale);
 }
-

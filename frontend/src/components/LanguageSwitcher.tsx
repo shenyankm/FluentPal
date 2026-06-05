@@ -35,4 +35,3 @@ export function LanguageSwitcher({ className, compact = false }: { className?: s
     </Select>
   );
 }
-

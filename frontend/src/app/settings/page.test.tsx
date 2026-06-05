@@ -31,8 +31,7 @@ describe("SettingsPage i18n", () => {
     mockApiFetch.mockReset();
   });
 
-  it("saves the currently selected UI language", async () => {
-    window.localStorage.setItem(localeStorageKey, "zh-CN");
+  it("switches language through the rendered selector and saves the selected UI language", async () => {
     mockApiFetch.mockResolvedValueOnce({});
 
     render(
@@ -41,7 +40,17 @@ describe("SettingsPage i18n", () => {
       </I18nProvider>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "保存设置" }));
+    expect(screen.getByText("Practice settings")).toBeTruthy();
+    fireEvent.click(screen.getByRole("combobox", { name: "Select language" }));
+    const chineseOption = await screen.findByRole("option", { name: "Simplified Chinese" });
+    fireEvent.pointerDown(chineseOption, { pointerType: "mouse" });
+    fireEvent.click(chineseOption);
+
+    await waitFor(() => expect(screen.getByText("练习设置")).toBeTruthy());
+    expect(document.documentElement.lang).toBe("zh-CN");
+    expect(window.localStorage.getItem(localeStorageKey)).toBe("zh-CN");
+
+    fireEvent.click(screen.getByRole("button", { name: "保存设置" }));
 
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1));
     expect(mockApiFetch).toHaveBeenCalledWith("/api/v1/me/settings", {
