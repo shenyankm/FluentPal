@@ -87,9 +87,20 @@ Changes:
 
 Each PR must do exactly one thing: implement or modify a single feature or concern. Large features must be split into multiple independent PRs and submitted step by step.
 
+PR titles must use the English Conventional Commit format with a required scope:
+
+```text
+type(scope): subject
+```
+
+- Use one of these types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`, `build`, `perf`, `style`, or `revert`.
+- Always include the parenthesized scope. Do not use scope-less titles such as `ci: verify backend checks against PostgreSQL`.
+- Keep the subject imperative, lowercase after the colon, and without a trailing period.
+- Good examples: `ci(actions): verify backend checks against PostgreSQL`, `fix(admin): align model settings with backend contract`.
+
 Every PR must include:
 
-- a clear title that states in one sentence what the PR adds or changes;
+- a title that follows `type(scope): subject`;
 - feature description and usage;
 - implementation approach;
 - test or verification method;
