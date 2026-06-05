@@ -1,7 +1,8 @@
 import os
 from pathlib import Path
 
-os.environ["DATABASE_URL"] = "sqlite:///./test_fluentpal.db"
+DEFAULT_TEST_DATABASE_URL = "sqlite:///./test_fluentpal.db"
+os.environ.setdefault("DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
 os.environ["JWT_SECRET"] = "test-secret"
 for key in [
     "DASHSCOPE_API_KEY",
@@ -16,7 +17,7 @@ from backend.app.main import create_app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 DB_PATH = Path("test_fluentpal.db")
-if DB_PATH.exists():
+if os.environ["DATABASE_URL"] == DEFAULT_TEST_DATABASE_URL and DB_PATH.exists():
     DB_PATH.unlink()
 
 
