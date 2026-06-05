@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect frontend project
+        id: detect
+        shell: bash
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "frontend/package.json not found; skipping frontend checks."
+          fi
+
+      - name: Setup Node.js
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable pnpm
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: corepack enable pnpm
+
+      - name: Install frontend dependencies
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+
+      - name: Run frontend checks
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          pnpm --dir frontend run --if-present lint
+          pnpm --dir frontend run --if-present typecheck
+          pnpm --dir frontend run --if-present test
+          pnpm --dir frontend run --if-present build
+
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect backend project
+        id: detect
+        shell: bash
+        run: |
+          if [ -d backend ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "backend/ not found; skipping backend checks."
+          fi
+
+      - name: Setup Python
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install backend dependencies
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ruff black mypy pytest
+          if [ -f backend/requirements.txt ]; then
+            python -m pip install -r backend/requirements.txt
+          fi
+          if [ -f backend/requirements-dev.txt ]; then
+            python -m pip install -r backend/requirements-dev.txt
+          fi
+
+      - name: Run backend checks
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          ruff check backend
+          black --check backend
+          mypy backend --config-file backend/pyproject.toml
+          if [ -d backend/app/tests ]; then
+            python -m pytest backend/app/tests
+          else
+            echo "backend/app/tests not found; skipping pytest."
+          fi
