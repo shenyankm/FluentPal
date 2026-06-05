@@ -11,6 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 type Row = Record<string, unknown> & { id: string };
@@ -53,7 +54,8 @@ function prettyJson(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
-export function AdminResource({ title, endpoint, writable = true }: { title: string; endpoint: string; writable?: boolean }) {
+export function AdminResource({ title, titleKey, endpoint, writable = true }: { title?: string; titleKey?: TranslationKey; endpoint: string; writable?: boolean }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
@@ -63,8 +65,8 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
   const load = useCallback(async () => {
     await apiFetch<Row[] | Row>(endpoint)
       .then((data) => setRows(Array.isArray(data) ? data : [data]))
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load"));
-  }, [endpoint]);
+      .catch((err) => setError(err instanceof Error ? err.message : t("admin.resource.failedToLoad")));
+  }, [endpoint, t]);
 
   useEffect(() => {
     void load();
@@ -95,7 +97,7 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
       await load();
       createNew();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid JSON or request failed");
+      setError(err instanceof Error ? err.message : t("admin.resource.invalidRequest"));
     } finally {
       setBusy(false);
     }
@@ -108,7 +110,7 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
       await apiFetch(`${endpoint}/${row.id}`, { method: "DELETE" });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      setError(err instanceof Error ? err.message : t("admin.resource.invalidRequest"));
     } finally {
       setBusy(false);
     }
@@ -117,13 +119,13 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
   return (
     <Card className="rounded-lg">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>Review current records and edit JSON payloads without changing backend contracts.</CardDescription>
+        <CardTitle>{titleKey ? t(titleKey) : title}</CardTitle>
+        <CardDescription>{t("admin.resource.description")}</CardDescription>
         <CardAction>
           {writable ? (
             <Button onClick={createNew}>
               <Plus data-icon="inline-start" />
-              New
+              {t("admin.resource.new")}
             </Button>
           ) : null}
         </CardAction>
@@ -132,7 +134,7 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
       {error ? (
         <Alert variant="destructive">
           <AlertCircle />
-          <AlertTitle>Request failed</AlertTitle>
+          <AlertTitle>{t("admin.resource.requestFailed")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -140,8 +142,8 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
         <div className="rounded-lg border bg-muted/35 p-4">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor={`${endpoint}-payload`}>{selected ? `Editing ${selected.id}` : "Create new item"}</FieldLabel>
-              <FieldDescription>Payload is sent as JSON to the existing admin endpoint.</FieldDescription>
+              <FieldLabel htmlFor={`${endpoint}-payload`}>{selected ? t("admin.resource.editing", { id: selected.id }) : t("admin.resource.createNewItem")}</FieldLabel>
+              <FieldDescription>{t("admin.resource.payloadDescription")}</FieldDescription>
               <Textarea
                 id={`${endpoint}-payload`}
                 className="min-h-56 font-mono text-xs"
@@ -153,11 +155,11 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
           <div className="mt-3 flex gap-2">
             <Button disabled={busy} onClick={() => void save()}>
               <Edit3 data-icon="inline-start" />
-              {selected ? "Save changes" : "Create"}
+              {selected ? t("admin.resource.saveChanges") : t("admin.resource.create")}
             </Button>
             {selected ? (
               <Button variant="outline" disabled={busy} onClick={createNew}>
-                Cancel
+                {t("admin.resource.cancel")}
               </Button>
             ) : null}
           </div>
@@ -168,17 +170,17 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
           <TableHeader>
             <TableRow>
               <TableHead>ID</TableHead>
-              <TableHead>Primary</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Updated</TableHead>
-              {writable ? <TableHead>Actions</TableHead> : null}
+              <TableHead>{t("admin.resource.primary")}</TableHead>
+              <TableHead>{t("admin.resource.status")}</TableHead>
+              <TableHead>{t("admin.resource.updated")}</TableHead>
+              {writable ? <TableHead>{t("admin.resource.actions")}</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="max-w-40 truncate font-mono text-xs">{row.id}</TableCell>
-                <TableCell>{String(row.title ?? row.name ?? row.email ?? row.capability ?? row.model_name ?? "Item")}</TableCell>
+                <TableCell>{String(row.title ?? row.name ?? row.email ?? row.capability ?? row.model_name ?? t("admin.resource.item"))}</TableCell>
                 <TableCell>
                   <Badge variant={String(row.status ?? row.enabled ?? row.is_active ?? "active").includes("false") ? "outline" : "secondary"}>
                     {String(row.status ?? row.enabled ?? row.is_active ?? "active")}
@@ -190,11 +192,11 @@ export function AdminResource({ title, endpoint, writable = true }: { title: str
                     <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => edit(row)}>
                       <Edit3 data-icon="inline-start" />
-                      Edit
+                      {t("admin.resource.edit")}
                     </Button>
                     <Button variant="destructive" size="sm" disabled={busy} onClick={() => void remove(row)}>
                       <Trash2 data-icon="inline-start" />
-                      Delete
+                      {t("admin.resource.delete")}
                     </Button>
                     </div>
                   </TableCell>

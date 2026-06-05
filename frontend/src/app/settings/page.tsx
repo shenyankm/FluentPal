@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Save } from "lucide-react";
 
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,11 @@ import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTit
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 export default function SettingsPage() {
+  const { locale, t } = useI18n();
   const [saveAudio, setSaveAudio] = useState(true);
   const [correctionMode, setCorrectionMode] = useState("after_turn");
   const [preferredVoice, setPreferredVoice] = useState("default_female");
@@ -26,40 +29,45 @@ export default function SettingsPage() {
         save_audio: saveAudio,
         correction_mode: correctionMode,
         preferred_voice: preferredVoice,
-        ui_language: "zh-CN",
+        ui_language: locale,
       }),
     });
-    setMessage("Settings saved");
+    setMessage(t("settings.saved"));
   }
 
   return (
     <AppShell>
-      <PageHeader title="Settings" description="Microphone test, privacy, audio saving, correction timing, account security, and UI language." />
+      <PageHeader titleKey="settings.title" descriptionKey="settings.description" />
       <Card className="max-w-3xl rounded-lg">
         <CardHeader>
-          <CardTitle>Practice settings</CardTitle>
-          <CardDescription>Configure correction behavior and recording preferences.</CardDescription>
+          <CardTitle>{t("settings.cardTitle")}</CardTitle>
+          <CardDescription>{t("settings.cardDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup>
             <Field orientation="horizontal">
               <Switch checked={saveAudio} onCheckedChange={(checked) => setSaveAudio(Boolean(checked))} />
               <FieldContent>
-                <FieldTitle>Save audio recordings</FieldTitle>
-                <FieldDescription>Keep session recordings available in reports.</FieldDescription>
+                <FieldTitle>{t("settings.saveAudio.title")}</FieldTitle>
+                <FieldDescription>{t("settings.saveAudio.description")}</FieldDescription>
               </FieldContent>
             </Field>
             <Field>
-              <FieldLabel>Correction mode</FieldLabel>
+              <FieldLabel>{t("settings.correctionMode")}</FieldLabel>
               <Select value={correctionMode} onValueChange={(value) => value && setCorrectionMode(value)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {["off", "live_light", "after_turn", "after_session"].map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
+                    {[
+                      ["off", t("settings.mode.off")],
+                      ["live_light", t("settings.mode.liveLight")],
+                      ["after_turn", t("settings.mode.afterTurn")],
+                      ["after_session", t("settings.mode.afterSession")],
+                    ].map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -67,12 +75,16 @@ export default function SettingsPage() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="coach-voice">Coach voice</FieldLabel>
+              <FieldLabel htmlFor="coach-voice">{t("settings.coachVoice")}</FieldLabel>
               <Input id="coach-voice" value={preferredVoice} onChange={(event) => setPreferredVoice(event.target.value)} />
+            </Field>
+            <Field>
+              <FieldLabel>{t("common.language")}</FieldLabel>
+              <LanguageSwitcher />
             </Field>
             <Button onClick={() => void save()}>
               <Save data-icon="inline-start" />
-              Save settings
+              {t("settings.saveSettings")}
             </Button>
             {message ? (
               <Alert>

@@ -164,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Flame data-icon="inline-start" />
               {t("appShell.dayStreak", { count: 12 })}
             </Badge>
-            <LanguageSwitcher compact className="hidden sm:flex" />
+            <LanguageSwitcher compact />
             <Button variant="ghost" size="icon" aria-label={t("common.notifications")}>
               <Bell />
             </Button>

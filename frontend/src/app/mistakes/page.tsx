@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 export default function MistakesPage() {
+  const { t } = useI18n();
   const [items, setItems] = useState<Record<string, string>[]>([]);
 
   useEffect(() => {
@@ -16,7 +18,7 @@ export default function MistakesPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Mistake book" description="Grammar, pronunciation, expression, vocabulary, and fluency issues saved from practice." />
+      <PageHeader titleKey="mistakes.title" descriptionKey="mistakes.description" />
       <div className="grid gap-4 md:grid-cols-2">
         {items.map((item) => (
           <Card key={item.id} className="rounded-lg">
@@ -32,7 +34,7 @@ export default function MistakesPage() {
         ))}
         {!items.length ? (
           <Card className="rounded-lg">
-            <CardContent>No mistakes saved yet.</CardContent>
+            <CardContent>{t("mistakes.empty")}</CardContent>
           </Card>
         ) : null}
       </div>

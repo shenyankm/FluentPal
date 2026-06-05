@@ -15,15 +15,17 @@ import { NumberTicker } from "@/components/ui/number-ticker";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { endSession, getToken, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Correction, Report } from "@/types/api";
 
-type Message = { speaker: "user" | "ai" | "system"; text: string };
+type Message = { speaker: "user" | "ai" | "system"; text: string; textKey?: TranslationKey };
 
 export function PracticeRoom() {
   const params = useParams<{ sessionId: string }>();
   const router = useRouter();
+  const { t } = useI18n();
   const socket = useRef<WebSocket | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
@@ -32,9 +34,9 @@ export function PracticeRoom() {
   const lastAudioSentAt = useRef(0);
   const recordedChunks = useRef<BlobPart[]>([]);
   const recordStartedAt = useRef(0);
-  const [status, setStatus] = useState("Disconnected");
+  const [statusKey, setStatusKey] = useState<TranslationKey>("practiceRoom.status.disconnected");
   const [streaming, setStreaming] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([{ speaker: "system", text: "Connect and start speaking when ready." }]);
+  const [messages, setMessages] = useState<Message[]>([{ speaker: "system", text: "", textKey: "practiceRoom.system.connectReady" }]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [draft, setDraft] = useState("I want improve my English for interviews.");
   const [report, setReport] = useState<Report | null>(null);
@@ -45,18 +47,18 @@ export function PracticeRoom() {
   function connect() {
     const token = getToken();
     if (!token || params.sessionId === "demo-session") {
-      setStatus("Demo mode");
+      setStatusKey("practiceRoom.status.demoMode");
       return;
     }
     const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`, token));
     socket.current = ws;
-    ws.onopen = () => setStatus("Connected");
-    ws.onclose = () => setStatus("Closed");
-    ws.onerror = () => setStatus("Fallback ready");
+    ws.onopen = () => setStatusKey("practiceRoom.status.connected");
+    ws.onclose = () => setStatusKey("practiceRoom.status.closed");
+    ws.onerror = () => setStatusKey("practiceRoom.status.fallbackReady");
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data) as { type: string; payload: Record<string, unknown> };
       if (data.type === "session.ready") {
-        setMessages((current) => [...current, { speaker: "system", text: "Realtime session is ready." }]);
+        setMessages((current) => [...current, { speaker: "system", text: "", textKey: "practiceRoom.system.realtimeReady" }]);
       }
       if (data.type === "input.transcript.delta") {
         setMessages((current) => [...current, { speaker: "user", text: String(data.payload.text ?? "") }]);
@@ -97,10 +99,10 @@ export function PracticeRoom() {
       const durationSec = Math.max(1, (Date.now() - recordStartedAt.current) / 1000);
       const asset = await uploadSessionAudio(params.sessionId, blob, durationSec);
       setRecordingUrl(mediaUrl(asset.signed_url));
-      setStatus("Recording saved");
+      setStatusKey("practiceRoom.status.recordingSaved");
     } catch {
       setRecordingUrl(URL.createObjectURL(blob));
-      setStatus("Recording kept locally");
+      setStatusKey("practiceRoom.status.recordingKeptLocally");
     }
   }
 
@@ -117,7 +119,7 @@ export function PracticeRoom() {
       micStream.current = null;
       recorder.current = null;
       setStreaming(false);
-      setStatus("Mic stopped");
+      setStatusKey("practiceRoom.status.micStopped");
       return;
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -168,7 +170,7 @@ export function PracticeRoom() {
     audioContext.current = context;
     processor.current = node;
     setStreaming(true);
-    setStatus("Mic streaming");
+    setStatusKey("practiceRoom.status.micStreaming");
   }
 
   function sendTurn() {
@@ -228,14 +230,20 @@ export function PracticeRoom() {
   }
 
   const turnCount = messages.filter((item) => item.speaker !== "system").length;
+  const status = t(statusKey);
+  const speakerLabels = {
+    ai: t("practiceRoom.speaker.ai"),
+    system: t("practiceRoom.speaker.system"),
+    user: t("practiceRoom.speaker.user"),
+  };
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <section className="flex min-w-0 flex-col gap-4">
         <div className="grid gap-3 md:grid-cols-3">
-          <MetricCard label="Connection" value={status} detail="WebSocket gateway with fallback" icon={Radio} accent="accent" />
-          <MetricCard label="Turns" value={String(turnCount)} detail="User and AI transcript" icon={MessageSquareText} animated />
-          <MetricCard label="Corrections" value={String(corrections.length)} detail="After-turn coaching cards" icon={CheckCircle2} accent="correction" animated />
+          <MetricCard label={t("practiceRoom.metric.connection.label")} value={status} detail={t("practiceRoom.metric.connection.detail")} icon={Radio} accent="accent" />
+          <MetricCard label={t("practiceRoom.metric.turns.label")} value={String(turnCount)} detail={t("practiceRoom.metric.turns.detail")} icon={MessageSquareText} animated />
+          <MetricCard label={t("practiceRoom.metric.corrections.label")} value={String(corrections.length)} detail={t("practiceRoom.metric.corrections.detail")} icon={CheckCircle2} accent="correction" animated />
         </div>
         <Card className="relative min-h-[520px] rounded-lg">
           <AnimatedGridPattern className="text-primary/15 [mask-image:linear-gradient(to_bottom,white,transparent)]" width={32} height={32} numSquares={28} maxOpacity={0.28} />
@@ -243,12 +251,12 @@ export function PracticeRoom() {
           <CardHeader className="relative">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <CardTitle>Interview: Tell me about yourself</CardTitle>
-                <CardDescription>Realtime transcript, voice stream, and after-turn correction loop.</CardDescription>
+                <CardTitle>{t("practiceRoom.interview.title")}</CardTitle>
+                <CardDescription>{t("practiceRoom.interview.description")}</CardDescription>
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={streaming ? "default" : "secondary"}>{status}</Badge>
-                <Badge variant="outline">{turnCount} turns</Badge>
+                <Badge variant="outline">{t("practiceRoom.turnsCount", { count: turnCount })}</Badge>
               </div>
             </div>
           </CardHeader>
@@ -273,8 +281,8 @@ export function PracticeRoom() {
                         <Icon />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-medium uppercase text-muted-foreground">{message.speaker}</p>
-                        <p className="mt-1 leading-6">{message.text}</p>
+                        <p className="text-xs font-medium uppercase text-muted-foreground">{speakerLabels[message.speaker]}</p>
+                        <p className="mt-1 leading-6">{message.textKey ? t(message.textKey) : message.text}</p>
                       </div>
                     </div>
                   );
@@ -290,42 +298,42 @@ export function PracticeRoom() {
               shimmerColor="#67e8f9"
             >
               <Radio className="mr-2" />
-              Connect
+              {t("practiceRoom.actions.connect")}
             </ShimmerButton>
             <Button onClick={() => void requestMic()} variant={streaming ? "destructive" : "secondary"}>
               <Mic data-icon="inline-start" />
-              {streaming ? "Stop mic" : "Stream mic"}
+              {streaming ? t("practiceRoom.actions.stopMic") : t("practiceRoom.actions.streamMic")}
             </Button>
             <Button onClick={() => socket.current?.send(JSON.stringify({ type: "barge_in", payload: {} }))} variant="outline">
               <Pause data-icon="inline-start" />
-              Barge in
+              {t("practiceRoom.actions.bargeIn")}
             </Button>
             <Button onClick={() => void finish()} variant="destructive">
               <PhoneOff data-icon="inline-start" />
-              End
+              {t("practiceRoom.actions.end")}
             </Button>
           </CardFooter>
         </Card>
         <Card className="rounded-lg">
           <CardHeader>
-            <CardTitle>Practice turn</CardTitle>
-            <CardDescription>Speak through the mic or type the turn manually for the same correction flow.</CardDescription>
+            <CardTitle>{t("practiceRoom.turn.title")}</CardTitle>
+            <CardDescription>{t("practiceRoom.turn.description")}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="practice-turn">Speak or type a practice turn</FieldLabel>
-                <FieldDescription>The demo fallback uses this text when the WebSocket is not connected.</FieldDescription>
+                <FieldLabel htmlFor="practice-turn">{t("practiceRoom.turn.label")}</FieldLabel>
+                <FieldDescription>{t("practiceRoom.turn.helper")}</FieldDescription>
                 <Textarea id="practice-turn" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-28" />
               </Field>
               <Button onClick={sendTurn}>
                 <Send data-icon="inline-start" />
-                Send turn
+                {t("practiceRoom.turn.send")}
               </Button>
             </FieldGroup>
             {recordingUrl ? (
               <div className="mt-4 rounded-lg border p-3">
-                <p className="text-sm font-medium">Latest recording</p>
+                <p className="text-sm font-medium">{t("practiceRoom.latestRecording")}</p>
                 <audio className="mt-2 w-full" controls src={recordingUrl} />
               </div>
             ) : null}
@@ -335,8 +343,8 @@ export function PracticeRoom() {
       <aside className="flex min-w-0 flex-col gap-4">
         <Card className="rounded-lg">
           <CardHeader>
-            <CardTitle>Correction cards</CardTitle>
-            <CardDescription>Grammar, word choice, vocabulary, and fluency coaching.</CardDescription>
+            <CardTitle>{t("practiceRoom.corrections.title")}</CardTitle>
+            <CardDescription>{t("practiceRoom.corrections.description")}</CardDescription>
             <CardAction>
               <Badge variant="secondary">{corrections.length}</Badge>
             </CardAction>
@@ -348,14 +356,14 @@ export function PracticeRoom() {
                   <div key={item.id} className="rounded-lg border bg-card p-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant="destructive">{item.error_type}</Badge>
-                      <span className="text-xs text-muted-foreground">severity {item.severity}</span>
+                      <span className="text-xs text-muted-foreground">{t("practiceRoom.corrections.severity", { severity: item.severity })}</span>
                     </div>
                     <p className="mt-3 text-muted-foreground">{item.original}</p>
                     <p className="mt-1 font-medium text-primary">{item.corrected}</p>
                     <p className="mt-3 leading-6">{item.explanation_zh}</p>
                   </div>
                 ))}
-                {!corrections.length ? <p className="text-sm text-muted-foreground">No correction cards yet. Send a turn to generate one.</p> : null}
+                {!corrections.length ? <p className="text-sm text-muted-foreground">{t("practiceRoom.corrections.empty")}</p> : null}
               </div>
             </ScrollArea>
           </CardContent>
@@ -364,7 +372,7 @@ export function PracticeRoom() {
           <Card className="relative rounded-lg bg-sidebar text-sidebar-foreground">
             <BorderBeam size={160} duration={9} colorFrom="#22d3ee" colorTo="#f97316" />
             <CardHeader>
-              <CardTitle>Report ready</CardTitle>
+              <CardTitle>{t("practiceRoom.reportReady")}</CardTitle>
               <CardDescription className="text-sidebar-foreground/70">{report.cefr_estimate} · {report.summary_en}</CardDescription>
             </CardHeader>
             <CardContent>

@@ -10,10 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [targetLevel, setTargetLevel] = useState("B1");
   const [goal, setGoal] = useState("Interview");
   const [dailyMinutesGoal, setDailyMinutesGoal] = useState(20);
@@ -37,16 +39,16 @@ export default function OnboardingPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Onboarding" description="Set your target level, scenarios, daily goal, native language, and accent preference." />
+      <PageHeader titleKey="onboarding.title" descriptionKey="onboarding.description" />
       <Card className="max-w-4xl rounded-lg">
         <CardHeader>
-          <CardTitle>Build your practice plan</CardTitle>
-          <CardDescription>These defaults can be changed later in profile and settings.</CardDescription>
+          <CardTitle>{t("onboarding.cardTitle")}</CardTitle>
+          <CardDescription>{t("onboarding.cardDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup className="md:grid md:grid-cols-3">
             <Field>
-              <FieldLabel>Target level</FieldLabel>
+              <FieldLabel>{t("onboarding.targetLevel")}</FieldLabel>
               <Select value={targetLevel} onValueChange={(value) => value && setTargetLevel(value)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -63,16 +65,21 @@ export default function OnboardingPage() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel>Goal</FieldLabel>
+              <FieldLabel>{t("onboarding.goal")}</FieldLabel>
               <Select value={goal} onValueChange={(value) => value && setGoal(value)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {["Interview", "Meeting", "Travel", "Ordering"].map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
+                    {[
+                      ["Interview", t("onboarding.goal.interview")],
+                      ["Meeting", t("onboarding.goal.meeting")],
+                      ["Travel", t("onboarding.goal.travel")],
+                      ["Ordering", t("onboarding.goal.ordering")],
+                    ].map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -80,11 +87,11 @@ export default function OnboardingPage() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="daily-minutes">Daily minutes</FieldLabel>
+              <FieldLabel htmlFor="daily-minutes">{t("onboarding.dailyMinutes")}</FieldLabel>
               <Input id="daily-minutes" type="number" value={dailyMinutesGoal} onChange={(event) => setDailyMinutesGoal(Number(event.target.value))} />
             </Field>
             <Button className="md:col-span-3 md:w-fit" disabled={saving} onClick={() => void save()}>
-              Save learning profile
+              {t("onboarding.save")}
               <ArrowRight data-icon="inline-end" />
             </Button>
           </FieldGroup>

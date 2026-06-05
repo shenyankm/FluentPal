@@ -10,11 +10,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 type Vocab = { id: string; phrase: string; translation: string; example_sentence: string; mastery: number };
 
 export default function VocabularyPage() {
+  const { t } = useI18n();
   const [items, setItems] = useState<Vocab[]>([]);
   const [phrase, setPhrase] = useState("Let me give you a concrete example.");
 
@@ -29,17 +31,17 @@ export default function VocabularyPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Phrase review" description="Collect recommended phrases and review them with spaced repetition." />
+      <PageHeader titleKey="vocabulary.title" descriptionKey="vocabulary.description" />
       <Card className="rounded-lg">
         <CardContent>
           <FieldGroup className="md:grid md:grid-cols-[1fr_auto] md:items-end">
             <Field>
-              <FieldLabel htmlFor="phrase">Phrase</FieldLabel>
+              <FieldLabel htmlFor="phrase">{t("vocabulary.phrase")}</FieldLabel>
               <Input id="phrase" value={phrase} onChange={(event) => setPhrase(event.target.value)} />
             </Field>
             <Button onClick={() => void add()}>
               <Plus data-icon="inline-start" />
-              Add phrase
+              {t("vocabulary.addPhrase")}
             </Button>
           </FieldGroup>
         </CardContent>
@@ -53,7 +55,7 @@ export default function VocabularyPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
-                <Badge variant="secondary">Mastery {item.mastery}/5</Badge>
+                <Badge variant="secondary">{t("vocabulary.mastery", { mastery: item.mastery })}</Badge>
               </div>
               <Progress value={Math.min(100, item.mastery * 20)} />
             </CardContent>
@@ -61,7 +63,7 @@ export default function VocabularyPage() {
         ))}
         {!items.length ? (
           <Card className="rounded-lg">
-            <CardContent className="text-muted-foreground">No phrases saved yet.</CardContent>
+            <CardContent className="text-muted-foreground">{t("vocabulary.empty")}</CardContent>
           </Card>
         ) : null}
       </div>

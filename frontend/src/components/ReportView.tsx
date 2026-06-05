@@ -9,11 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useI18n } from "@/i18n";
 import { mediaUrl, sessionAudioAssets, sessionReport, sessionTurns } from "@/lib/api";
 import type { AudioAsset, Report, Turn } from "@/types/api";
 
 export function ReportView() {
   const params = useParams<{ sessionId: string }>();
+  const { locale, t } = useI18n();
   const [report, setReport] = useState<Report | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [audioAssets, setAudioAssets] = useState<AudioAsset[]>([]);
@@ -44,39 +46,52 @@ export function ReportView() {
   if (!report) {
     return (
       <Card className="rounded-lg">
-        <CardContent>Generating report...</CardContent>
+        <CardContent>{t("report.loading")}</CardContent>
       </Card>
     );
   }
 
+  const summary = locale === "zh-CN" ? report.summary_zh || report.summary_en : report.summary_en || report.summary_zh;
+  const dimensionLabels: Record<string, string> = {
+    fluency: t("report.dimension.fluency"),
+    grammar: t("report.dimension.grammar"),
+    interaction: t("report.dimension.interaction"),
+    pronunciation: t("report.dimension.pronunciation"),
+    vocabulary: t("report.dimension.vocabulary"),
+  };
+  const speakerLabels: Record<string, string> = {
+    ai: t("practiceRoom.speaker.ai"),
+    system: t("practiceRoom.speaker.system"),
+    user: t("practiceRoom.speaker.user"),
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 md:grid-cols-4">
-        <MetricCard label="Overall" value={String(report.overall_score)} detail="Quantified session score" icon={Star} progress={report.overall_score} animated />
-        <MetricCard label="CEFR" value={report.cefr_estimate} detail="Estimated speaking level" icon={Languages} accent="accent" />
-        <MetricCard label="Strengths" value={String(report.strengths.length)} detail="Positive signals" icon={ClipboardCheck} animated />
-        <MetricCard label="Next tasks" value={String(report.next_actions.length)} detail="Follow-up plan" icon={ListChecks} accent="neutral" animated />
+        <MetricCard label={t("report.metric.overall.label")} value={String(report.overall_score)} detail={t("report.metric.overall.detail")} icon={Star} progress={report.overall_score} animated />
+        <MetricCard label={t("report.metric.cefr.label")} value={report.cefr_estimate} detail={t("report.metric.cefr.detail")} icon={Languages} accent="accent" />
+        <MetricCard label={t("report.metric.strengths.label")} value={String(report.strengths.length)} detail={t("report.metric.strengths.detail")} icon={ClipboardCheck} animated />
+        <MetricCard label={t("report.metric.nextTasks.label")} value={String(report.next_actions.length)} detail={t("report.metric.nextTasks.detail")} icon={ListChecks} accent="neutral" animated />
       </div>
       <Card className="rounded-lg">
         <CardHeader>
-          <CardTitle>Summary</CardTitle>
-          <CardDescription>{report.cefr_estimate} speaking session report</CardDescription>
+          <CardTitle>{t("report.summary.title")}</CardTitle>
+          <CardDescription>{t("report.summary.description", { cefr: report.cefr_estimate })}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-muted-foreground">
-          <p>{report.summary_en}</p>
-          <p>{report.summary_zh}</p>
+          <p>{summary}</p>
         </CardContent>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="rounded-lg">
           <CardHeader>
-            <CardTitle>Dimension scores</CardTitle>
-            <CardDescription>Pronunciation, fluency, grammar, vocabulary, and interaction.</CardDescription>
+            <CardTitle>{t("report.dimension.title")}</CardTitle>
+            <CardDescription>{t("report.dimension.description")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {Object.entries(report.dimension_scores).map(([key, value]) => (
               <Progress key={key} value={Math.min(100, value)}>
-                <ProgressLabel className="capitalize">{key}</ProgressLabel>
+                <ProgressLabel>{dimensionLabels[key] ?? key}</ProgressLabel>
                 <span className="ml-auto text-sm text-muted-foreground tabular-nums">{value}</span>
               </Progress>
             ))}
@@ -84,8 +99,8 @@ export function ReportView() {
         </Card>
         <Card className="rounded-lg">
           <CardHeader>
-            <CardTitle>Recommended phrases</CardTitle>
-            <CardDescription>Use these in the next scenario.</CardDescription>
+            <CardTitle>{t("report.phrases.title")}</CardTitle>
+            <CardDescription>{t("report.phrases.description")}</CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="flex flex-col gap-2 text-sm">
@@ -100,8 +115,8 @@ export function ReportView() {
       </div>
       <Card className="rounded-lg">
         <CardHeader>
-          <CardTitle>Transcript</CardTitle>
-          <CardDescription>Captured turns from this practice session.</CardDescription>
+          <CardTitle>{t("report.transcript.title")}</CardTitle>
+          <CardDescription>{t("report.transcript.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ScrollArea className="max-h-72">
@@ -109,20 +124,20 @@ export function ReportView() {
           {turns.map((turn) => (
             <p key={turn.id} className="rounded-lg bg-muted p-3 text-sm">
               <Badge variant="outline" className="mr-2">
-                {turn.speaker}
+                {speakerLabels[turn.speaker] ?? turn.speaker}
               </Badge>
               {turn.text}
             </p>
           ))}
-          {!turns.length ? <p className="text-sm text-muted-foreground">No transcript turns captured yet.</p> : null}
+          {!turns.length ? <p className="text-sm text-muted-foreground">{t("report.transcript.empty")}</p> : null}
           </div>
           </ScrollArea>
         </CardContent>
       </Card>
       <Card className="rounded-lg">
         <CardHeader>
-          <CardTitle>Recordings</CardTitle>
-          <CardDescription>Audio assets saved for review.</CardDescription>
+          <CardTitle>{t("report.recordings.title")}</CardTitle>
+          <CardDescription>{t("report.recordings.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {audioAssets.map((asset) => {
@@ -131,13 +146,13 @@ export function ReportView() {
               <div key={asset.id} className="rounded-lg border p-3">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Volume2 />
-                  {asset.mime_type} · {asset.duration_sec ? `${asset.duration_sec.toFixed(1)}s` : "duration pending"} · {asset.storage_provider}
+                  {asset.mime_type} · {asset.duration_sec ? `${asset.duration_sec.toFixed(1)}s` : t("report.recordings.durationPending")} · {asset.storage_provider}
                 </p>
                 {src ? <audio className="mt-2 w-full" controls src={src} /> : null}
               </div>
             );
           })}
-          {!audioAssets.length ? <p className="text-sm text-muted-foreground">No recordings saved for this session yet.</p> : null}
+          {!audioAssets.length ? <p className="text-sm text-muted-foreground">{t("report.recordings.empty")}</p> : null}
         </CardContent>
       </Card>
     </div>
