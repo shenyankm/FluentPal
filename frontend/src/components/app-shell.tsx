@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -43,7 +44,10 @@ import {
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useI18n, type TranslationKey } from "@/i18n";
+import { getLearningPath, history, sessionReport } from "@/lib/api";
+import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
+import type { LearningPathResponse, PracticeSession, Report } from "@/types/api";
 
 const nav = [
   { href: "/dashboard", labelKey: "appShell.nav.dashboard", icon: LayoutDashboard },
@@ -64,10 +68,88 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function deriveInitials(displayName: string | undefined, email: string | undefined): string {
+  const source = displayName?.trim() || email?.split("@")[0] || "";
+  if (!source) {
+    return "—";
+  }
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return source.slice(0, 2).toUpperCase();
+  }
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
+}
+
+const PUBLIC_PATH_PREFIXES = ["/auth/", "/onboarding"];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isMobile = useIsMobile();
   const { t } = useI18n();
+  const auth = useCurrentUser();
+  const [sessions, setSessions] = useState<PracticeSession[]>([]);
+  const [latestReport, setLatestReport] = useState<Report | null>(null);
+  const [learningPath, setLearningPath] = useState<LearningPathResponse | null>(null);
+
+  useEffect(() => {
+    if (auth.status !== "ready") {
+      return;
+    }
+    history().then(setSessions).catch(() => setSessions([]));
+    getLearningPath()
+      .then(setLearningPath)
+      .catch(() => setLearningPath({ learning_paths: [], review_tasks: [], daily_tasks: [] }));
+  }, [auth.status]);
+
+  useEffect(() => {
+    const ended = sessions.find((session) => session.status === "ended");
+    if (!ended) {
+      setLatestReport(null);
+      return;
+    }
+    let cancelled = false;
+    sessionReport(ended.id)
+      .then((report) => {
+        if (!cancelled) {
+          setLatestReport(report);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLatestReport(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessions]);
+
+  useEffect(() => {
+    if (auth.status !== "unauthenticated") {
+      return;
+    }
+    if (pathname === "/") {
+      return;
+    }
+    if (PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+      return;
+    }
+    router.replace("/auth/login");
+  }, [auth.status, pathname, router]);
+
+  const sidebarScore = latestReport ? String(latestReport.overall_score) : t("appShell.score.empty");
+  const sidebarCefr = latestReport?.cefr_estimate ?? "—";
+  const activePath = learningPath?.learning_paths[0];
+  const pathTotal = activePath?.plan.length ?? 0;
+  const pathProgress = activePath && pathTotal ? Math.round((activePath.current_step / pathTotal) * 100) : 0;
+  const displayName = auth.status === "ready" ? auth.user.display_name : "";
+  const email = auth.status === "ready" ? auth.user.email : "";
+  const initials = deriveInitials(displayName, email);
 
   return (
     <SidebarProvider
@@ -86,22 +168,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             <span className="truncate text-xl font-semibold">FluentPal</span>
           </Link>
-          <div className="hidden rounded-lg border border-sidebar-border bg-sidebar-accent/55 p-3 group-data-[collapsible=icon]:hidden md:block">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-sidebar-foreground/70">{t("appShell.interviewConfidence")}</span>
-              <Activity className="text-cyan-200" />
-            </div>
-            <div className="mt-4 flex items-center gap-4">
-              <div className="grid size-20 place-items-center rounded-full border-4 border-cyan-300/70 text-3xl font-semibold text-cyan-200 shadow-[0_0_28px_rgba(34,211,238,0.35)]">
-                78
+          {activePath ? (
+            <div className="hidden rounded-lg border border-sidebar-border bg-sidebar-accent/55 p-3 group-data-[collapsible=icon]:hidden md:block">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-sidebar-foreground/70">{activePath.title}</span>
+                <Activity className="text-cyan-200" />
               </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-sidebar-foreground/65">{t("appShell.cefr")}</span>
-                <span className="text-2xl font-semibold text-cyan-200">B1</span>
+              <div className="mt-4 flex items-center gap-4">
+                <div className="grid size-20 place-items-center rounded-full border-4 border-cyan-300/70 text-3xl font-semibold text-cyan-200 shadow-[0_0_28px_rgba(34,211,238,0.35)]">
+                  {sidebarScore}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-sidebar-foreground/65">{t("appShell.cefr")}</span>
+                  <span className="text-2xl font-semibold text-cyan-200">{sidebarCefr}</span>
+                </div>
               </div>
+              <Progress value={pathProgress} className="mt-4" />
             </div>
-            <Progress value={62} className="mt-4" />
-          </div>
+          ) : null}
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
@@ -132,21 +216,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="hidden rounded-lg border border-sidebar-border bg-sidebar-accent/50 p-3 group-data-[collapsible=icon]:hidden md:block">
             <div className="flex items-center gap-2 text-cyan-100">
               <Flame />
-              <span className="text-lg font-semibold">12</span>
-              <span className="text-xs text-sidebar-foreground/65">{t("appShell.dayStreak", { count: 12 })}</span>
-            </div>
-            <div className="mt-3 flex items-end gap-2">
-              {[42, 68, 56, 62, 58, 74, 86].map((height, index) => (
-                <span key={index} className="w-full rounded-sm bg-cyan-300/75" style={{ height: `${height / 4}px` }} />
-              ))}
+              <span className="text-lg font-semibold">—</span>
+              <span className="text-xs text-sidebar-foreground/65">{t("appShell.dayStreak.empty")}</span>
             </div>
           </div>
           <Separator className="bg-sidebar-border" />
           <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-            <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold">AL</span>
+            <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold">{initials}</span>
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <p className="truncate text-sm font-medium">Alex Lee</p>
-              <p className="truncate text-xs text-sidebar-foreground/60">alex.lee@fluentpal.ai</p>
+              <p className="truncate text-sm font-medium">{displayName || t("appShell.signInPrompt")}</p>
+              <p className="truncate text-xs text-sidebar-foreground/60">{email || "—"}</p>
             </div>
           </div>
         </SidebarFooter>
@@ -162,7 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-2">
             <Badge variant="secondary" className="hidden md:inline-flex">
               <Flame data-icon="inline-start" />
-              {t("appShell.dayStreak", { count: 12 })}
+              {t("appShell.dayStreak.empty")}
             </Badge>
             <LanguageSwitcher compact />
             <Button variant="ghost" size="icon" aria-label={t("common.notifications")}>
