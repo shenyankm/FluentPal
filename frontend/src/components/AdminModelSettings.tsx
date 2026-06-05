@@ -1,0 +1,161 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, Save } from "lucide-react";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { apiFetch } from "@/lib/api";
+
+type ModelSetting = {
+  id: string;
+  capability: string;
+  provider: string;
+  model_name: string;
+  enabled: boolean;
+};
+
+const endpoint = "/api/v1/admin/settings";
+
+function rowKey(row: ModelSetting) {
+  return row.id || row.capability;
+}
+
+function draftMap(rows: ModelSetting[]) {
+  return Object.fromEntries(rows.map((row) => [rowKey(row), row.model_name]));
+}
+
+export function AdminModelSettings() {
+  const [rows, setRows] = useState<ModelSetting[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiFetch<ModelSetting[]>(endpoint);
+      setRows(data);
+      setDrafts(draftMap(data));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load model settings");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function updateDraft(row: ModelSetting, value: string) {
+    setDrafts((current) => ({ ...current, [rowKey(row)]: value }));
+  }
+
+  async function save(row: ModelSetting) {
+    const key = rowKey(row);
+    const modelName = (drafts[key] ?? "").trim();
+    if (!modelName) {
+      setError("Model name is required.");
+      return;
+    }
+
+    setBusyKey(key);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ capability: row.capability, model_name: modelName });
+      await apiFetch(`${endpoint}?${params.toString()}`, { method: "PATCH" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update model setting");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <Card className="rounded-lg">
+      <CardHeader>
+        <CardTitle>Model settings</CardTitle>
+        <CardDescription>Capability routing and active model assignments.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertTitle>Request failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <ScrollArea className="w-full">
+          <Table className="min-w-[760px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Capability</TableHead>
+                <TableHead>Provider</TableHead>
+                <TableHead>Model</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading && rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-muted-foreground">
+                    Loading model settings...
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {rows.map((row) => {
+                const key = rowKey(row);
+                const draft = drafts[key] ?? "";
+                const isBusy = busyKey === key;
+                return (
+                  <TableRow key={key}>
+                    <TableCell className="font-mono text-xs">{row.capability}</TableCell>
+                    <TableCell>{row.provider}</TableCell>
+                    <TableCell>
+                      <Input
+                        aria-label={`Model name for ${row.capability}`}
+                        value={draft}
+                        onChange={(event) => updateDraft(row, event.target.value)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={row.enabled ? "secondary" : "outline"}>{row.enabled ? "enabled" : "disabled"}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        aria-label={`Save model for ${row.capability}`}
+                        disabled={isBusy || loading || !draft.trim()}
+                        onClick={() => void save(row)}
+                        size="sm"
+                      >
+                        <Save data-icon="inline-start" />
+                        Save
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {!loading && rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-muted-foreground">
+                    No model settings found.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </ScrollArea>
+      </CardContent>
+    </Card>
+  );
+}
