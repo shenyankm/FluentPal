@@ -42,8 +42,11 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { cn } from "@/lib/utils";
+
+type NavItem = { href: string; labelKey: TranslationKey; icon: LucideIcon; adminOnly?: boolean };
 
 const nav = [
   { href: "/dashboard", labelKey: "appShell.nav.dashboard", icon: LayoutDashboard },
@@ -53,9 +56,13 @@ const nav = [
   { href: "/mistakes", labelKey: "appShell.nav.mistakes", icon: ClipboardList },
   { href: "/vocabulary", labelKey: "appShell.nav.phrases", icon: BookOpen },
   { href: "/pronunciation", labelKey: "appShell.nav.pronunciation", icon: Activity },
-  { href: "/admin", labelKey: "appShell.nav.admin", icon: Shield },
+  { href: "/admin", labelKey: "appShell.nav.admin", icon: Shield, adminOnly: true },
   { href: "/settings", labelKey: "appShell.nav.settings", icon: Settings },
-] satisfies Array<{ href: string; labelKey: TranslationKey; icon: LucideIcon }>;
+] satisfies NavItem[];
+
+export function visibleNavItems(role: string | null): NavItem[] {
+  return nav.filter((item) => !item.adminOnly || role === "admin");
+}
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/dashboard") {
@@ -68,6 +75,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
   const { t } = useI18n();
+  const { user } = useCurrentUser();
+  const items = visibleNavItems(user?.role ?? null);
 
   return (
     <SidebarProvider
@@ -107,7 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {nav.map((item) => {
+                {items.map((item) => {
                   const Icon = item.icon;
                   const label = t(item.labelKey);
                   return (

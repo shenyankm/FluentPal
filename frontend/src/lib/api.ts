@@ -1,4 +1,4 @@
-import type { ApiEnvelope, AudioAsset, PracticeSession, Report, Scenario, Turn } from "@/types/api";
+import type { ApiEnvelope, AudioAsset, PracticeSession, Report, Scenario, Turn, User } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -49,6 +49,10 @@ export async function register(email: string, password: string, displayName: str
     body: JSON.stringify({ email, password, display_name: displayName }),
   });
   setToken(data.access_token);
+}
+
+export async function currentUser(): Promise<User> {
+  return apiFetch<User>("/api/v1/me");
 }
 
 export async function scenarios(): Promise<Scenario[]> {
