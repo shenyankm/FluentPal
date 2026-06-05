@@ -1,0 +1,87 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.yarn/
+.pnp.*
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Next.js / frontend build output
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Vercel / hosting metadata
+.vercel/
+
+# Python / FastAPI caches and environments
+__pycache__/
+*.py[cod]
+*$py.class
+.python-version.local
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# PostgreSQL and local persistence
+pgdata/
+postgres-data/
+.postgres/
+*.sqlite
+*.sqlite3
+*.db
+
+# Runtime uploads, generated media, and temporary files
+uploads/
+storage/
+tmp/
+temp/
+*.tmp
+
+# Logs
+logs/
+*.log
+
+# Aliyun / cloud credentials and private material
+aliyun-credentials.json
+oss-credentials.json
+dashscope-credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# IDE and OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+
+# OMX runtime state is local-only unless explicitly exported.
+.omx/

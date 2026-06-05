@@ -1,0 +1,16 @@
+.git
+.next
+node_modules
+frontend/.next
+frontend/node_modules
+backend/.pytest_cache
+backend/.mypy_cache
+backend/.ruff_cache
+.venv
+venv
+pgdata
+postgres-data
+storage
+logs
+.env
+.omx
