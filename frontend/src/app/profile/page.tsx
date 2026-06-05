@@ -10,9 +10,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 export default function ProfilePage() {
+  const { t } = useI18n();
   const [targetLevel, setTargetLevel] = useState("B1");
   const [industry, setIndustry] = useState("Technology");
   const [message, setMessage] = useState("");
@@ -29,21 +31,21 @@ export default function ProfilePage() {
         daily_minutes_goal: 20,
       }),
     });
-    setMessage("Profile saved");
+    setMessage(t("profile.saved"));
   }
 
   return (
     <AppShell>
-      <PageHeader title="Profile" description="Learning level, goals, native language, industry, and accent preference." />
+      <PageHeader titleKey="profile.title" descriptionKey="profile.description" />
       <Card className="max-w-3xl rounded-lg">
         <CardHeader>
-          <CardTitle>Learner profile</CardTitle>
-          <CardDescription>Keep the practice coach aligned with your target level and work context.</CardDescription>
+          <CardTitle>{t("profile.cardTitle")}</CardTitle>
+          <CardDescription>{t("profile.cardDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup>
             <Field>
-              <FieldLabel>Target level</FieldLabel>
+              <FieldLabel>{t("profile.targetLevel")}</FieldLabel>
               <Select value={targetLevel} onValueChange={(value) => value && setTargetLevel(value)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -60,12 +62,12 @@ export default function ProfilePage() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="industry">Industry</FieldLabel>
+              <FieldLabel htmlFor="industry">{t("profile.industry")}</FieldLabel>
               <Input id="industry" value={industry} onChange={(event) => setIndustry(event.target.value)} />
             </Field>
             <Button onClick={() => void save()}>
               <Save data-icon="inline-start" />
-              Save profile
+              {t("profile.saveProfile")}
             </Button>
             {message ? (
               <Alert>

@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 export default function PronunciationPage() {
+  const { t } = useI18n();
   const [text, setText] = useState("I am working on improving my spoken English.");
   const [score, setScore] = useState<Record<string, number | string> | null>(null);
 
@@ -21,32 +23,32 @@ export default function PronunciationPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Pronunciation training" description="Follow-up reading mode with speech rate, pause ratio, filler count, completeness, intelligibility, and score." />
+      <PageHeader titleKey="pronunciation.title" descriptionKey="pronunciation.description" />
       <Card className="rounded-lg">
         <CardHeader>
-          <CardTitle>Reading drill</CardTitle>
-          <CardDescription>Use this sentence for a short pronunciation assessment.</CardDescription>
+          <CardTitle>{t("pronunciation.drill.title")}</CardTitle>
+          <CardDescription>{t("pronunciation.drill.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="read-aloud">Read aloud sentence</FieldLabel>
-              <FieldDescription>The current backend accepts text and metadata, so the UI keeps the same payload shape.</FieldDescription>
+              <FieldLabel htmlFor="read-aloud">{t("pronunciation.drill.label")}</FieldLabel>
+              <FieldDescription>{t("pronunciation.drill.helper")}</FieldDescription>
               <Textarea id="read-aloud" className="min-h-28" value={text} onChange={(event) => setText(event.target.value)} />
             </Field>
             <Button onClick={() => void assess()}>
               <Send data-icon="inline-start" />
-              Assess pronunciation
+              {t("pronunciation.assess")}
             </Button>
           </FieldGroup>
         </CardContent>
       </Card>
       {score ? (
         <div className="grid gap-3 md:grid-cols-4">
-          <MetricCard label="Score" value={String(score.score)} detail="Overall pronunciation" icon={Gauge} progress={Number(score.score)} animated />
-          <MetricCard label="Pace" value={String(score.speech_rate_wpm)} detail="Words per minute" icon={Timer} accent="accent" animated />
-          <MetricCard label="Pause" value={String(score.pause_ratio)} detail="Pause ratio" icon={PauseCircle} accent="neutral" animated />
-          <MetricCard label="Fillers" value={String(score.filler_count)} detail="Detected filler words" icon={Mic} accent="correction" animated />
+          <MetricCard label={t("pronunciation.metric.score.label")} value={String(score.score)} detail={t("pronunciation.metric.score.detail")} icon={Gauge} progress={Number(score.score)} animated />
+          <MetricCard label={t("pronunciation.metric.pace.label")} value={String(score.speech_rate_wpm)} detail={t("pronunciation.metric.pace.detail")} icon={Timer} accent="accent" animated />
+          <MetricCard label={t("pronunciation.metric.pause.label")} value={String(score.pause_ratio)} detail={t("pronunciation.metric.pause.detail")} icon={PauseCircle} accent="neutral" animated />
+          <MetricCard label={t("pronunciation.metric.fillers.label")} value={String(score.filler_count)} detail={t("pronunciation.metric.fillers.detail")} icon={Mic} accent="correction" animated />
         </div>
       ) : null}
     </AppShell>

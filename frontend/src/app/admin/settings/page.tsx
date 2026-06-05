@@ -4,7 +4,7 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 export default function AdminSettingsPage() {
   return (
     <AppShell>
-      <PageHeader title="System settings" description="Edit active model assignments for each capability." />
+      <PageHeader titleKey="admin.settings.title" descriptionKey="admin.settings.description" />
       <AdminModelSettings />
     </AppShell>
   );

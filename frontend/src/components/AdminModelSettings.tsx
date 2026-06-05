@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
 type ModelSetting = {
@@ -19,6 +20,8 @@ type ModelSetting = {
   model_name: string;
   enabled: boolean;
 };
+
+type ModelSettingsError = { message: string } | { key: TranslationKey };
 
 const endpoint = "/api/v1/admin/settings";
 
@@ -30,12 +33,18 @@ function draftMap(rows: ModelSetting[]) {
   return Object.fromEntries(rows.map((row) => [rowKey(row), row.model_name]));
 }
 
+function modelSettingsError(err: unknown, fallbackKey: TranslationKey): ModelSettingsError {
+  return err instanceof Error ? { message: err.message } : { key: fallbackKey };
+}
+
 export function AdminModelSettings() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ModelSetting[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ModelSettingsError | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const errorMessage = error ? ("message" in error ? error.message : t(error.key)) : null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,7 +54,7 @@ export function AdminModelSettings() {
       setRows(data);
       setDrafts(draftMap(data));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load model settings");
+      setError(modelSettingsError(err, "adminModel.failedLoad"));
     } finally {
       setLoading(false);
     }
@@ -63,7 +72,7 @@ export function AdminModelSettings() {
     const key = rowKey(row);
     const modelName = (drafts[key] ?? "").trim();
     if (!modelName) {
-      setError("Model name is required.");
+      setError({ key: "adminModel.modelRequired" });
       return;
     }
 
@@ -74,7 +83,7 @@ export function AdminModelSettings() {
       await apiFetch(`${endpoint}?${params.toString()}`, { method: "PATCH" });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update model setting");
+      setError(modelSettingsError(err, "adminModel.failedUpdate"));
     } finally {
       setBusyKey(null);
     }
@@ -83,33 +92,33 @@ export function AdminModelSettings() {
   return (
     <Card className="rounded-lg">
       <CardHeader>
-        <CardTitle>Model settings</CardTitle>
-        <CardDescription>Capability routing and active model assignments.</CardDescription>
+        <CardTitle>{t("adminModel.title")}</CardTitle>
+        <CardDescription>{t("adminModel.description")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {error ? (
+        {errorMessage ? (
           <Alert variant="destructive">
             <AlertCircle />
-            <AlertTitle>Request failed</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
+            <AlertTitle>{t("adminModel.requestFailed")}</AlertTitle>
+            <AlertDescription>{errorMessage}</AlertDescription>
           </Alert>
         ) : null}
         <ScrollArea className="w-full">
           <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Capability</TableHead>
-                <TableHead>Provider</TableHead>
-                <TableHead>Model</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>{t("adminModel.capability")}</TableHead>
+                <TableHead>{t("adminModel.provider")}</TableHead>
+                <TableHead>{t("adminModel.model")}</TableHead>
+                <TableHead>{t("adminModel.status")}</TableHead>
+                <TableHead>{t("adminModel.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading && rows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-muted-foreground">
-                    Loading model settings...
+                    {t("adminModel.loading")}
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -123,23 +132,23 @@ export function AdminModelSettings() {
                     <TableCell>{row.provider}</TableCell>
                     <TableCell>
                       <Input
-                        aria-label={`Model name for ${row.capability}`}
+                        aria-label={t("adminModel.modelAria", { capability: row.capability })}
                         value={draft}
                         onChange={(event) => updateDraft(row, event.target.value)}
                       />
                     </TableCell>
                     <TableCell>
-                      <Badge variant={row.enabled ? "secondary" : "outline"}>{row.enabled ? "enabled" : "disabled"}</Badge>
+                      <Badge variant={row.enabled ? "secondary" : "outline"}>{row.enabled ? t("adminModel.enabled") : t("adminModel.disabled")}</Badge>
                     </TableCell>
                     <TableCell>
                       <Button
-                        aria-label={`Save model for ${row.capability}`}
+                        aria-label={t("adminModel.saveAria", { capability: row.capability })}
                         disabled={isBusy || loading || !draft.trim()}
                         onClick={() => void save(row)}
                         size="sm"
                       >
                         <Save data-icon="inline-start" />
-                        Save
+                        {t("adminModel.save")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -148,7 +157,7 @@ export function AdminModelSettings() {
               {!loading && rows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-muted-foreground">
-                    No model settings found.
+                    {t("adminModel.noRows")}
                   </TableCell>
                 </TableRow>
               ) : null}

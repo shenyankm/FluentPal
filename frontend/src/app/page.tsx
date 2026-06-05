@@ -12,15 +12,17 @@ import { Particles } from "@/components/ui/particles";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { SparklesText } from "@/components/ui/sparkles-text";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export default function HomePage() {
   const router = useRouter();
   const isMobile = useIsMobile();
+  const { t } = useI18n();
   const features = [
-    { icon: Mic, title: "Realtime speaking", text: "Practice interviews, meetings, travel, ordering, and business calls with live voice turns." },
-    { icon: Sparkles, title: "Structured correction", text: "Get grammar, expression, pronunciation, fluency, and task-completion feedback after each turn." },
-    { icon: TrendingUp, title: "Learning loop", text: "Review mistakes, phrases, reports, pronunciation drills, and daily learning tasks." },
+    { icon: Mic, title: t("home.feature.realtime.title"), text: t("home.feature.realtime.text") },
+    { icon: Sparkles, title: t("home.feature.structured.title"), text: t("home.feature.structured.text") },
+    { icon: TrendingUp, title: t("home.feature.learning.title"), text: t("home.feature.learning.text") },
   ];
 
   return (
@@ -36,17 +38,17 @@ export default function HomePage() {
               FluentPal
             </SparklesText>
           </div>
-          <h1 className="max-w-3xl text-5xl font-semibold leading-tight tracking-normal text-foreground md:text-7xl">Practice English like the conversation is real.</h1>
+          <h1 className="max-w-3xl text-5xl font-semibold leading-tight tracking-normal text-foreground md:text-7xl">{t("home.hero.title")}</h1>
           <p className="max-w-2xl text-xl leading-8 text-muted-foreground">
-            An AI English oral-practice coach for realistic scenario training, realtime conversation, pronunciation feedback, correction, reports, and review.
+            {t("home.hero.description")}
           </p>
           <div className="flex flex-wrap gap-3">
             <ShimmerButton onClick={() => router.push("/auth/login")} background="linear-gradient(135deg, #0f766e 0%, #102033 100%)" shimmerColor="#67e8f9">
-              Start demo
+              {t("home.startDemo")}
               <ArrowRight className="ml-2" />
             </ShimmerButton>
             <Link href="/scenarios" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "bg-card")}>
-              Browse scenarios
+              {t("home.browseScenarios")}
             </Link>
           </div>
         </div>
@@ -55,10 +57,10 @@ export default function HomePage() {
           <CardHeader>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <CardTitle>Interview practice</CardTitle>
-                <CardDescription>Live coach · B1 scenario</CardDescription>
+                <CardTitle>{t("home.preview.title")}</CardTitle>
+                <CardDescription>{t("home.preview.description")}</CardDescription>
               </div>
-              <Badge>Live</Badge>
+              <Badge>{t("common.live")}</Badge>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -71,12 +73,12 @@ export default function HomePage() {
               </div>
             </div>
             <div className="ml-auto max-w-[88%] rounded-lg border border-accent/30 bg-accent/25 p-3">
-              User: I want improve how I explain my project.
+              {t("home.preview.userLabel")}: I want improve how I explain my project.
             </div>
             <div className="rounded-lg border border-correction/25 bg-correction/10 p-3">
               <div className="flex items-center gap-2 text-correction">
                 <CheckCircle2 />
-                <span className="font-medium">Correction card</span>
+                <span className="font-medium">{t("home.preview.correctionCard")}</span>
               </div>
               <p className="mt-2">I want to improve how I explain my project.</p>
             </div>

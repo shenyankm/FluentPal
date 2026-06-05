@@ -4,7 +4,7 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 export default function ScenariosPage() {
   return (
     <AppShell>
-      <PageHeader title="Scenario library" description="Choose interviews, ordering, meetings, business calls, travel, or everyday conversation practice." />
+      <PageHeader titleKey="scenarios.library.title" descriptionKey="scenarios.library.description" />
       <ScenarioList />
     </AppShell>
   );

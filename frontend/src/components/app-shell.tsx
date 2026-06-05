@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   Bell,
   BookOpen,
   ClipboardList,
   Flame,
-  Globe2,
   History,
   LayoutDashboard,
   Mic,
@@ -20,6 +20,7 @@ import {
   Sun,
 } from "lucide-react";
 
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,19 +42,20 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const nav = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/scenarios", label: "Scenarios", icon: Sparkles },
-  { href: "/practice/new", label: "Practice", icon: Mic },
-  { href: "/history", label: "History", icon: History },
-  { href: "/mistakes", label: "Mistakes", icon: ClipboardList },
-  { href: "/vocabulary", label: "Phrases", icon: BookOpen },
-  { href: "/pronunciation", label: "Pronunciation", icon: Activity },
-  { href: "/admin", label: "Admin", icon: Shield },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+  { href: "/dashboard", labelKey: "appShell.nav.dashboard", icon: LayoutDashboard },
+  { href: "/scenarios", labelKey: "appShell.nav.scenarios", icon: Sparkles },
+  { href: "/practice/new", labelKey: "appShell.nav.practice", icon: Mic },
+  { href: "/history", labelKey: "appShell.nav.history", icon: History },
+  { href: "/mistakes", labelKey: "appShell.nav.mistakes", icon: ClipboardList },
+  { href: "/vocabulary", labelKey: "appShell.nav.phrases", icon: BookOpen },
+  { href: "/pronunciation", labelKey: "appShell.nav.pronunciation", icon: Activity },
+  { href: "/admin", labelKey: "appShell.nav.admin", icon: Shield },
+  { href: "/settings", labelKey: "appShell.nav.settings", icon: Settings },
+] satisfies Array<{ href: string; labelKey: TranslationKey; icon: LucideIcon }>;
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/dashboard") {
@@ -65,6 +67,7 @@ function isActivePath(pathname: string, href: string) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
+  const { t } = useI18n();
 
   return (
     <SidebarProvider
@@ -85,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="hidden rounded-lg border border-sidebar-border bg-sidebar-accent/55 p-3 group-data-[collapsible=icon]:hidden md:block">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-sidebar-foreground/70">Interview Confidence</span>
+              <span className="text-xs font-medium text-sidebar-foreground/70">{t("appShell.interviewConfidence")}</span>
               <Activity className="text-cyan-200" />
             </div>
             <div className="mt-4 flex items-center gap-4">
@@ -93,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 78
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-xs text-sidebar-foreground/65">CEFR B1</span>
+                <span className="text-xs text-sidebar-foreground/65">{t("appShell.cefr")}</span>
                 <span className="text-2xl font-semibold text-cyan-200">B1</span>
               </div>
             </div>
@@ -106,16 +109,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               <SidebarMenu>
                 {nav.map((item) => {
                   const Icon = item.icon;
+                  const label = t(item.labelKey);
                   return (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        tooltip={item.label}
+                        tooltip={label}
                         isActive={isActivePath(pathname, item.href)}
                         render={<Link href={item.href} />}
                         className="h-10 data-active:bg-cyan-300/12 data-active:text-cyan-100 data-active:ring-1 data-active:ring-cyan-300/25"
                       >
                         <Icon />
-                        <span>{item.label}</span>
+                        <span>{label}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
@@ -129,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-2 text-cyan-100">
               <Flame />
               <span className="text-lg font-semibold">12</span>
-              <span className="text-xs text-sidebar-foreground/65">day streak</span>
+              <span className="text-xs text-sidebar-foreground/65">{t("appShell.dayStreak", { count: 12 })}</span>
             </div>
             <div className="mt-3 flex items-end gap-2">
               {[42, 68, 56, 62, 58, 74, 86].map((height, index) => (
@@ -153,20 +157,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarTrigger />
           <div className="relative hidden w-full max-w-sm md:block">
             <Search className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input className="h-9 bg-card pl-8" placeholder="Press Cmd+K to search..." />
+            <Input className="h-9 bg-card pl-8" placeholder={t("appShell.searchPlaceholder")} />
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Badge variant="secondary" className="hidden md:inline-flex">
               <Flame data-icon="inline-start" />
-              12 day streak
+              {t("appShell.dayStreak", { count: 12 })}
             </Badge>
-            <Button variant="ghost" size="icon" aria-label="Language">
-              <Globe2 />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Notifications">
+            <LanguageSwitcher compact />
+            <Button variant="ghost" size="icon" aria-label={t("common.notifications")}>
               <Bell />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="Theme">
+            <Button variant="ghost" size="icon" aria-label={t("common.theme")}>
               <Sun />
             </Button>
           </div>
@@ -179,23 +181,34 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 export function PageHeader({
   title,
+  titleKey,
   description,
+  descriptionKey,
   action,
   className,
+  showLiveBadge,
 }: {
-  title: string;
-  description: string;
+  title?: string;
+  titleKey?: TranslationKey;
+  description?: string;
+  descriptionKey?: TranslationKey;
   action?: ReactNode;
   className?: string;
+  showLiveBadge?: boolean;
 }) {
+  const { t } = useI18n();
+  const resolvedTitle = titleKey ? t(titleKey) : (title ?? "");
+  const resolvedDescription = descriptionKey ? t(descriptionKey) : (description ?? "");
+  const shouldShowLiveBadge = showLiveBadge ?? title?.toLowerCase().includes("practice") ?? false;
+
   return (
     <header className={cn("flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)}>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-normal text-foreground md:text-3xl">{title}</h1>
-          {title.toLowerCase().includes("practice") ? <Badge>Live</Badge> : null}
+          <h1 className="text-2xl font-semibold tracking-normal text-foreground md:text-3xl">{resolvedTitle}</h1>
+          {shouldShowLiveBadge ? <Badge>{t("common.live")}</Badge> : null}
         </div>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{resolvedDescription}</p>
       </div>
       {action}
     </header>
