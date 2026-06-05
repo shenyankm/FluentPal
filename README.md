@@ -1,0 +1,111 @@
+# FluentPal
+
+FluentPal is a planned AI English oral-practice tool for realistic scenario training, including interviews, supervision, meetings, pronunciation feedback, grammar and expression correction, and post-practice summaries.
+
+## Planned Stack
+
+- Frontend: Next.js + TypeScript
+- Backend: FastAPI
+- AI provider: Aliyun Bailian / DashScope
+- Database: PostgreSQL
+- Object storage: Aliyun OSS
+
+## Repository Status
+
+This repository now contains a runnable V1 implementation scaffold with frontend routes, backend APIs, full V1 schema, mock/fallback AI behavior, WebSocket practice flow, recording assets, rate limiting, audit logs, tests, and CI configuration.
+
+Source layout:
+
+```text
+frontend/  # Next.js application
+backend/   # FastAPI service
+infra/     # Docker Compose and local infrastructure
+```
+
+## Environment
+
+Use `.env.example` as the environment-variable contract. Copy it to a local `.env` file or service-specific env file and replace placeholders locally. Real secrets must never be committed.
+
+The Bailian/DashScope API key must be provided through a local environment variable such as `DASHSCOPE_API_KEY` or `ALIYUN_BAILIAN_API_KEY`. Do not write real keys into committed files.
+
+## Local Development
+
+Install dependencies:
+
+```bash
+pnpm install
+python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+```
+
+Run backend:
+
+```bash
+uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Run frontend:
+
+```bash
+pnpm --dir frontend dev
+```
+
+Run local PostgreSQL and Redis:
+
+```bash
+docker compose -f infra/docker-compose.yml up postgres redis
+```
+
+Run the full local app with Docker Compose:
+
+```bash
+docker compose -f infra/docker-compose.yml up --build
+```
+
+Verify external Bailian and OSS providers after setting local environment variables:
+
+```bash
+python scripts/verify_external.py --target all
+```
+
+The verification script reads secrets only from environment variables and does not print key values.
+
+Demo accounts seeded by the backend:
+
+- Learner: `demo@example.com` / `DemoPassword123!`
+- Admin: `admin@example.com` / `AdminPassword123!`
+
+## Verification
+
+```bash
+pnpm --dir frontend typecheck
+pnpm --dir frontend lint
+pnpm --dir frontend build
+ruff check backend
+black --check backend
+mypy backend --config-file backend/pyproject.toml
+python -m pytest backend/app/tests -q
+```
+
+## Dependency And Originality Notes
+
+Every PR that adds or uses a third-party library, framework, SDK, or service integration must update this section with:
+
+- dependency name and purpose;
+- whether it is frontend, backend, AI, database, storage, CI, or development tooling;
+- which part of the submitted work is original implementation.
+
+Current V1 dependencies:
+
+- Frontend runtime: Next.js, React, Tailwind CSS, lucide-react, TanStack Query, Zustand, React Hook Form, Zod, Recharts.
+- Frontend tooling: TypeScript, ESLint, Vitest, Testing Library.
+- Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
+- Backend tooling: pytest, ruff, black, mypy.
+- Infrastructure: PostgreSQL, Redis, Docker Compose.
+- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos.
+- Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
+
+Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, WebSocket practice gateway, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+
+## Contribution Rules
+
+See `AGENTS.md`, `CONTRIBUTING.md`, and `.github/pull_request_template.md` before opening a PR. The project requires continuous PR and commit records throughout the development cycle; one-time final-day code imports are invalid.

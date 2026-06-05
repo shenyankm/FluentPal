@@ -1,0 +1,117 @@
+import type { ApiEnvelope, AudioAsset, PracticeSession, Report, Scenario, Turn } from "@/types/api";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return window.localStorage.getItem("fluentpal_token");
+}
+
+export function setToken(token: string): void {
+  window.localStorage.setItem("fluentpal_token", token);
+}
+
+export function clearToken(): void {
+  window.localStorage.removeItem("fluentpal_token");
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getToken();
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init.headers,
+    },
+  });
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+  const envelope = (await response.json()) as ApiEnvelope<T>;
+  return envelope.data;
+}
+
+export async function login(email: string, password: string): Promise<void> {
+  const data = await apiFetch<{ access_token: string }>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  setToken(data.access_token);
+}
+
+export async function register(email: string, password: string, displayName: string): Promise<void> {
+  const data = await apiFetch<{ access_token: string }>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ email, password, display_name: displayName }),
+  });
+  setToken(data.access_token);
+}
+
+export async function scenarios(): Promise<Scenario[]> {
+  return apiFetch<Scenario[]>("/api/v1/scenarios");
+}
+
+export async function createSession(scenario: Scenario): Promise<{ session: PracticeSession; ws_url: string; client_session_token: string }> {
+  return apiFetch("/api/v1/practice/sessions", {
+    method: "POST",
+    body: JSON.stringify({
+      scenario_id: scenario.id,
+      level: scenario.level,
+      duration_sec: 600,
+      correction_mode: "after_turn",
+      coach_voice: "default_female",
+      ai_role: scenario.ai_role,
+      user_role: scenario.user_role,
+      learning_goals: scenario.goals,
+    }),
+  });
+}
+
+export async function endSession(sessionId: string): Promise<Report> {
+  return apiFetch<Report>(`/api/v1/practice/sessions/${sessionId}/end`, { method: "PATCH" });
+}
+
+export async function sessionReport(sessionId: string): Promise<Report> {
+  return apiFetch<Report>(`/api/v1/practice/sessions/${sessionId}/report`);
+}
+
+export async function sessionTurns(sessionId: string): Promise<Turn[]> {
+  return apiFetch<Turn[]>(`/api/v1/practice/sessions/${sessionId}/turns`);
+}
+
+export async function sessionAudioAssets(sessionId: string): Promise<AudioAsset[]> {
+  return apiFetch<AudioAsset[]>(`/api/v1/practice/sessions/${sessionId}/audio-assets`);
+}
+
+export async function uploadSessionAudio(sessionId: string, audio: Blob, durationSec: number): Promise<AudioAsset> {
+  const form = new FormData();
+  form.append("file", audio, "practice-turn.webm");
+  form.append("duration_sec", String(durationSec));
+  return apiFetch<AudioAsset>(`/api/v1/practice/sessions/${sessionId}/audio-assets`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export async function history(): Promise<PracticeSession[]> {
+  return apiFetch<PracticeSession[]>("/api/v1/history");
+}
+
+export function wsUrl(path: string, token: string): string {
+  const base = API_BASE.replace(/^http/, "ws");
+  return `${base}${path}?token=${encodeURIComponent(token)}`;
+}
+
+export function mediaUrl(url: string | null): string | null {
+  if (!url) {
+    return null;
+  }
+  if (/^https?:\/\//.test(url)) {
+    return url;
+  }
+  return `${API_BASE}${url}`;
+}
