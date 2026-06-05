@@ -1,14 +1,12 @@
-import asyncio
-import sys
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from backend.app.core.config import get_settings
+from backend.app.core.event_loop import configure_windows_event_loop_policy
 
-if sys.platform == "win32":
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+configure_windows_event_loop_policy()
 
 
 class Base(DeclarativeBase):
