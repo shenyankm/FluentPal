@@ -1,0 +1,57 @@
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    app_name: str = "FluentPal"
+    app_url: str = "http://localhost:3000"
+    log_level: str = "INFO"
+
+    backend_cors_origins: str = "http://localhost:3000"
+    jwt_secret: str = "dev-only-change-me"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 1440
+
+    database_url: str = "sqlite:///./fluentpal.db"
+    redis_url: str | None = None
+    rate_limit_per_minute: int = 600
+
+    dashscope_api_key: str | None = Field(default=None, repr=False)
+    aliyun_bailian_api_key: str | None = Field(default=None, repr=False)
+    aliyun_bailian_endpoint: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    aliyun_bailian_app_id: str | None = None
+    aliyun_bailian_text_model: str = "qwen-plus"
+    aliyun_bailian_speech_model: str = "qwen3-asr-flash-realtime"
+    aliyun_bailian_realtime_model: str = "qwen3.5-omni-flash-realtime"
+
+    aliyun_oss_endpoint: str | None = None
+    aliyun_oss_region: str | None = None
+    aliyun_oss_bucket: str | None = None
+    aliyun_oss_access_key_id: str | None = Field(default=None, repr=False)
+    aliyun_oss_access_key_secret: str | None = Field(default=None, repr=False)
+    aliyun_oss_public_base_url: str | None = None
+
+    storage_root: str = "storage"
+    max_upload_size_mb: int = 50
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.backend_cors_origins.split(",") if origin.strip()]
+
+    @property
+    def bailian_api_key(self) -> str | None:
+        return self.aliyun_bailian_api_key or self.dashscope_api_key
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
