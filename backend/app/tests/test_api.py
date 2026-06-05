@@ -3,6 +3,15 @@ from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_fluentpal.db"
 os.environ["JWT_SECRET"] = "test-secret"
+for key in [
+    "DASHSCOPE_API_KEY",
+    "ALIYUN_BAILIAN_API_KEY",
+    "ALIYUN_OSS_ENDPOINT",
+    "ALIYUN_OSS_BUCKET",
+    "ALIYUN_OSS_ACCESS_KEY_ID",
+    "ALIYUN_OSS_ACCESS_KEY_SECRET",
+]:
+    os.environ[key] = ""
 
 from backend.app.main import create_app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
