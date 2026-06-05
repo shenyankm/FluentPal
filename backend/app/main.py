@@ -1,0 +1,55 @@
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from backend.app.api.v1.routes import api_router, ws_router
+from backend.app.core.config import get_settings
+from backend.app.db.session import AsyncSessionLocal, init_database
+from backend.app.services.rate_limit import RateLimiter
+from backend.app.services.seed import seed_database
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title=settings.app_name, version="0.1.0")
+    rate_limiter = RateLimiter(settings.redis_url, settings.rate_limit_per_minute)
+    storage_root = Path(settings.storage_root)
+    storage_root.mkdir(parents=True, exist_ok=True)
+    app.mount("/local-assets", StaticFiles(directory=storage_root), name="local-assets")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(api_router)
+    app.include_router(ws_router)
+
+    @app.middleware("http")
+    async def rate_limit(request: Request, call_next: Any) -> Any:
+        if request.url.path == "/health" or request.url.path.startswith("/local-assets"):
+            return await call_next(request)
+        client_host = request.client.host if request.client else "unknown"
+        if not rate_limiter.allow(f"{client_host}:{request.url.path}"):
+            return JSONResponse(status_code=429, content={"code": 429, "message": "rate_limited", "data": None})
+        return await call_next(request)
+
+    @app.on_event("startup")
+    async def on_startup() -> None:
+        await init_database()
+        async with AsyncSessionLocal() as db:
+            await seed_database(db)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "service": "fluentpal-backend"}
+
+    return app
+
+
+app = create_app()
