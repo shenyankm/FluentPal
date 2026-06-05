@@ -1,0 +1,17 @@
+{
+  "name": "fluentpal",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "frontend:dev": "pnpm --dir frontend dev",
+    "frontend:build": "pnpm --dir frontend build",
+    "frontend:lint": "pnpm --dir frontend lint",
+    "frontend:test": "pnpm --dir frontend test",
+    "frontend:typecheck": "pnpm --dir frontend typecheck",
+    "backend:test": "python -m pytest backend/app/tests",
+    "backend:lint": "ruff check backend",
+    "backend:format:check": "black --check backend",
+    "backend:typecheck": "mypy backend --config-file backend/pyproject.toml",
+    "test": "pnpm frontend:typecheck && pnpm frontend:lint && pnpm frontend:test && pnpm frontend:build && pnpm backend:lint && pnpm backend:format:check && pnpm backend:typecheck && pnpm backend:test"
+  }
+}
