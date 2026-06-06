@@ -27,6 +27,21 @@ export type Scenario = {
   is_active: boolean;
 };
 
+export type ScenarioPhrase = {
+  id: string;
+  scenario_id: string;
+  text: string;
+  translation: string;
+  usage_note: string;
+  tags: string[];
+};
+
+export type ScenarioRubric = {
+  id: string;
+  title: string;
+  description: string;
+};
+
 export type PracticeSession = {
   id: string;
   user_id: string;

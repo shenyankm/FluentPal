@@ -4,6 +4,8 @@ import type {
   PracticeSession,
   Report,
   Scenario,
+  ScenarioPhrase,
+  ScenarioRubric,
   Turn,
   User,
 } from "@/types/api";
@@ -69,6 +71,20 @@ export async function currentUser(): Promise<User> {
 
 export async function scenarios(): Promise<Scenario[]> {
   return apiFetch<Scenario[]>("/api/v1/scenarios");
+}
+
+export async function scenario(scenarioId: string): Promise<Scenario> {
+  return apiFetch<Scenario>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}`);
+}
+
+export async function scenarioPhrases(scenarioId: string): Promise<ScenarioPhrase[]> {
+  return apiFetch<ScenarioPhrase[]>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}/phrases`);
+}
+
+export async function scenarioRubric(scenarioId: string): Promise<ScenarioRubric | null> {
+  return apiFetch<ScenarioRubric | null>(
+    `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/rubric`,
+  );
 }
 
 export type PracticeSessionConfig = {
