@@ -33,6 +33,20 @@ describe("AuthForm", () => {
     mockRegister.mockReset();
   });
 
+  it("renders the login action as a native submit button", () => {
+    render(<AuthForm mode="login" />);
+
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("type")).toBe("submit");
+  });
+
+  it("renders the register action as a native submit button", () => {
+    render(<AuthForm mode="register" />);
+
+    expect(screen.getByRole("button", { name: "Create account" }).getAttribute("type")).toBe(
+      "submit",
+    );
+  });
+
   it("submits login through the visible action button", async () => {
     mockLogin.mockResolvedValueOnce();
 
