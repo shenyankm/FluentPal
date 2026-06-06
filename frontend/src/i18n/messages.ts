@@ -320,8 +320,7 @@ export const enMessages = {
   "pronunciation.error.audioMismatch":
     "This recording belongs to a different session. Record again and retry.",
   "pronunciation.error.audioNotFound": "The recording could not be found. Record again and retry.",
-  "pronunciation.error.audioUnreadable":
-    "The recording could not be read. Record again and retry.",
+  "pronunciation.error.audioUnreadable": "The recording could not be read. Record again and retry.",
   "pronunciation.error.generic": "Could not assess pronunciation. Please try again.",
   "pronunciation.error.title": "Assessment failed",
   "pronunciation.source.label": "Assessment source",

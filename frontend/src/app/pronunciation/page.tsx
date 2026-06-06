@@ -1,16 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Activity,
-  AlertCircle,
-  Gauge,
-  Mic,
-  PauseCircle,
-  Send,
-  Target,
-  Timer,
-} from "lucide-react";
+import { Activity, AlertCircle, Gauge, Mic, PauseCircle, Send, Target, Timer } from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { MetricCard } from "@/components/metric-card";
