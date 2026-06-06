@@ -55,19 +55,47 @@ export async function scenarios(): Promise<Scenario[]> {
   return apiFetch<Scenario[]>("/api/v1/scenarios");
 }
 
-export async function createSession(scenario: Scenario): Promise<{ session: PracticeSession; ws_url: string; client_session_token: string }> {
+export type PracticeSessionConfig = {
+  level: string;
+  duration_sec: number;
+  correction_mode: string;
+  coach_voice: string;
+  ai_role: string;
+  user_role: string;
+  learning_goals: string[];
+};
+
+export type CreateSessionResult = { session: PracticeSession; ws_url: string; client_session_token: string };
+
+export function defaultSessionConfig(scenario: Scenario): PracticeSessionConfig {
+  return {
+    level: scenario.level,
+    duration_sec: 600,
+    correction_mode: "after_turn",
+    coach_voice: "default_female",
+    ai_role: scenario.ai_role,
+    user_role: scenario.user_role,
+    learning_goals: scenario.goals,
+  };
+}
+
+export function buildSessionPayload(scenarioId: string, config: PracticeSessionConfig): Record<string, unknown> {
+  return {
+    scenario_id: scenarioId,
+    level: config.level,
+    duration_sec: config.duration_sec,
+    correction_mode: config.correction_mode,
+    coach_voice: config.coach_voice,
+    ai_role: config.ai_role,
+    user_role: config.user_role,
+    learning_goals: config.learning_goals.map((goal) => goal.trim()).filter((goal) => goal.length > 0),
+  };
+}
+
+export async function createSession(scenarioId: string, config: PracticeSessionConfig): Promise<CreateSessionResult> {
   return apiFetch("/api/v1/practice/sessions", {
     method: "POST",
-    body: JSON.stringify({
-      scenario_id: scenario.id,
-      level: scenario.level,
-      duration_sec: 600,
-      correction_mode: "after_turn",
-      coach_voice: "default_female",
-      ai_role: scenario.ai_role,
-      user_role: scenario.user_role,
-      learning_goals: scenario.goals,
-    }),
+    body: JSON.stringify(buildSessionPayload(scenarioId, config)),
   });
 }
 
