@@ -106,7 +106,8 @@ Every PR must include:
 - test or verification method;
 - third-party dependency notes;
 - historical code reuse notes, if any;
-- confirmation that the PR is small and focused.
+- confirmation that the PR is small and focused;
+- an update to `docs/delivery-evidence.md` when the PR delivers or changes a tracked concern, or a note in the description explaining why it does not apply.
 
 Invalid PR conditions:
 
