@@ -28,11 +28,21 @@ export default function PronunciationPage() {
   const [result, setResult] = useState<PronunciationAssessment | null>(null);
 
   async function assess() {
-    const body: Record<string, unknown> = { text, reference_text: text, duration_sec: 5, pause_sec: 0.5 };
+    const body: Record<string, unknown> = {
+      text,
+      reference_text: text,
+      duration_sec: 5,
+      pause_sec: 0.5,
+    };
     if (audioAssetId.trim()) {
       body.audio_asset_id = audioAssetId.trim();
     }
-    setResult(await apiFetch<PronunciationAssessment>("/api/v1/pronunciation/assess", { method: "POST", body: JSON.stringify(body) }));
+    setResult(
+      await apiFetch<PronunciationAssessment>("/api/v1/pronunciation/assess", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    );
   }
 
   return (
@@ -48,12 +58,22 @@ export default function PronunciationPage() {
             <Field>
               <FieldLabel htmlFor="read-aloud">{t("pronunciation.drill.label")}</FieldLabel>
               <FieldDescription>{t("pronunciation.drill.helper")}</FieldDescription>
-              <Textarea id="read-aloud" className="min-h-28" value={text} onChange={(event) => setText(event.target.value)} />
+              <Textarea
+                id="read-aloud"
+                className="min-h-28"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="audio-asset">{t("pronunciation.audio.label")}</FieldLabel>
               <FieldDescription>{t("pronunciation.audio.helper")}</FieldDescription>
-              <Input id="audio-asset" placeholder={t("pronunciation.audio.placeholder")} value={audioAssetId} onChange={(event) => setAudioAssetId(event.target.value)} />
+              <Input
+                id="audio-asset"
+                placeholder={t("pronunciation.audio.placeholder")}
+                value={audioAssetId}
+                onChange={(event) => setAudioAssetId(event.target.value)}
+              />
             </Field>
             <Button onClick={() => void assess()}>
               <Send data-icon="inline-start" />
@@ -65,17 +85,65 @@ export default function PronunciationPage() {
       {result ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">{t("pronunciation.source.label")}:</span>
-            <Badge variant={result.source === "provider" ? "default" : "secondary"}>{t(SOURCE_KEYS[result.source] ?? SOURCE_KEYS.text)}</Badge>
-            {result.provider ? <span className="text-xs text-muted-foreground">{result.provider}</span> : null}
+            <span className="text-sm text-muted-foreground">
+              {t("pronunciation.source.label")}:
+            </span>
+            <Badge variant={result.source === "provider" ? "default" : "secondary"}>
+              {t(SOURCE_KEYS[result.source] ?? SOURCE_KEYS.text)}
+            </Badge>
+            {result.provider ? (
+              <span className="text-xs text-muted-foreground">{result.provider}</span>
+            ) : null}
           </div>
           <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-            <MetricCard label={t("pronunciation.metric.score.label")} value={String(result.score)} detail={t("pronunciation.metric.score.detail")} icon={Gauge} progress={result.score} animated />
-            <MetricCard label={t("pronunciation.metric.pace.label")} value={String(result.speech_rate_wpm)} detail={t("pronunciation.metric.pace.detail")} icon={Timer} accent="accent" animated />
-            <MetricCard label={t("pronunciation.metric.pause.label")} value={String(result.pause_ratio)} detail={t("pronunciation.metric.pause.detail")} icon={PauseCircle} accent="neutral" animated />
-            <MetricCard label={t("pronunciation.metric.fillers.label")} value={String(result.filler_count)} detail={t("pronunciation.metric.fillers.detail")} icon={Mic} accent="correction" animated />
-            <MetricCard label={t("pronunciation.metric.completeness.label")} value={String(result.completeness)} detail={t("pronunciation.metric.completeness.detail")} icon={Target} accent="accent" animated />
-            <MetricCard label={t("pronunciation.metric.intelligibility.label")} value={String(result.intelligibility)} detail={t("pronunciation.metric.intelligibility.detail")} icon={Activity} accent="neutral" animated />
+            <MetricCard
+              label={t("pronunciation.metric.score.label")}
+              value={String(result.score)}
+              detail={t("pronunciation.metric.score.detail")}
+              icon={Gauge}
+              progress={result.score}
+              animated
+            />
+            <MetricCard
+              label={t("pronunciation.metric.pace.label")}
+              value={String(result.speech_rate_wpm)}
+              detail={t("pronunciation.metric.pace.detail")}
+              icon={Timer}
+              accent="accent"
+              animated
+            />
+            <MetricCard
+              label={t("pronunciation.metric.pause.label")}
+              value={String(result.pause_ratio)}
+              detail={t("pronunciation.metric.pause.detail")}
+              icon={PauseCircle}
+              accent="neutral"
+              animated
+            />
+            <MetricCard
+              label={t("pronunciation.metric.fillers.label")}
+              value={String(result.filler_count)}
+              detail={t("pronunciation.metric.fillers.detail")}
+              icon={Mic}
+              accent="correction"
+              animated
+            />
+            <MetricCard
+              label={t("pronunciation.metric.completeness.label")}
+              value={String(result.completeness)}
+              detail={t("pronunciation.metric.completeness.detail")}
+              icon={Target}
+              accent="accent"
+              animated
+            />
+            <MetricCard
+              label={t("pronunciation.metric.intelligibility.label")}
+              value={String(result.intelligibility)}
+              detail={t("pronunciation.metric.intelligibility.detail")}
+              icon={Activity}
+              accent="neutral"
+              animated
+            />
           </div>
         </div>
       ) : null}

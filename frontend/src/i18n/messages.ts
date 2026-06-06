@@ -278,11 +278,13 @@ export const enMessages = {
   "pronunciation.description":
     "Follow-up reading mode with speech rate, pause ratio, filler count, completeness, intelligibility, and score.",
   "pronunciation.drill.description": "Use this sentence for a short pronunciation assessment.",
-  "pronunciation.drill.helper": "Assess by typing a sentence, or reference a recorded audio asset for provider-backed scoring.",
+  "pronunciation.drill.helper":
+    "Assess by typing a sentence, or reference a recorded audio asset for provider-backed scoring.",
   "pronunciation.drill.label": "Read aloud sentence",
   "pronunciation.drill.title": "Reading drill",
   "pronunciation.audio.label": "Audio asset ID (optional)",
-  "pronunciation.audio.helper": "Paste a saved audio asset ID to assess actual spoken audio. Leave empty to use the text heuristic.",
+  "pronunciation.audio.helper":
+    "Paste a saved audio asset ID to assess actual spoken audio. Leave empty to use the text heuristic.",
   "pronunciation.audio.placeholder": "audio asset id",
   "pronunciation.source.label": "Assessment source",
   "pronunciation.source.provider": "Provider-backed (audio)",
@@ -634,7 +636,8 @@ export const zhMessages: Record<TranslationKey, string> = {
   "pronunciation.assess": "评估发音",
   "pronunciation.description": "跟读模式，提供语速、停顿比例、填充词数量、完整度、可懂度和得分。",
   "pronunciation.drill.description": "使用这个句子进行一次短发音评估。",
-  "pronunciation.drill.helper": "可输入句子进行评估，或引用已录制的音频资源以获得服务商支持的评分。",
+  "pronunciation.drill.helper":
+    "可输入句子进行评估，或引用已录制的音频资源以获得服务商支持的评分。",
   "pronunciation.drill.label": "跟读句子",
   "pronunciation.drill.title": "跟读训练",
   "pronunciation.audio.label": "音频资源 ID（可选）",
