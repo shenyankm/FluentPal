@@ -20,17 +20,17 @@ It runs:
 - `mypy backend --config-file backend/pyproject.toml`
 - `python -m pytest backend/app/tests`
 
-Latest verified result from this frontend CI split pass:
+Latest verified result from this backend CI split pass:
 
 - Frontend Prettier check passed.
 - Frontend typecheck passed.
 - Frontend ESLint passed.
-- Frontend Vitest passed: 5 test files, 10 tests.
+- Frontend Vitest passed: 9 test files, 24 tests.
 - Frontend production build passed: 26 app routes generated.
 - Backend ruff passed.
 - Backend black check passed.
-- Backend mypy passed: 44 source files.
-- Backend pytest passed: 4 tests.
+- Backend mypy passed: 46 source files.
+- Backend pytest passed: 7 tests.
 
 ## Backend Test Coverage
 
