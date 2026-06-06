@@ -303,9 +303,11 @@ export const enMessages = {
   "report.dimension.vocabulary": "Vocabulary",
   "report.loading": "Generating report...",
   "report.pending.title": "Analyzing your session",
-  "report.pending.description": "We are transcribing, scoring, and building your report. This page updates automatically.",
+  "report.pending.description":
+    "We are transcribing, scoring, and building your report. This page updates automatically.",
   "report.failed.title": "Report generation failed",
-  "report.failed.description": "Something went wrong while analyzing this session. Please retry in a moment.",
+  "report.failed.description":
+    "Something went wrong while analyzing this session. Please retry in a moment.",
   "report.metric.cefr.detail": "Estimated speaking level",
   "report.metric.cefr.label": "CEFR",
   "report.metric.nextTasks.detail": "Follow-up plan",

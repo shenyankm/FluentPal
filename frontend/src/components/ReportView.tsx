@@ -101,8 +101,12 @@ export function ReportView() {
     };
 
     poll();
-    sessionTurns(params.sessionId).then(setTurns).catch(() => undefined);
-    sessionAudioAssets(params.sessionId).then(setAudioAssets).catch(() => undefined);
+    sessionTurns(params.sessionId)
+      .then(setTurns)
+      .catch(() => undefined);
+    sessionAudioAssets(params.sessionId)
+      .then(setAudioAssets)
+      .catch(() => undefined);
 
     return () => {
       active = false;
@@ -139,7 +143,9 @@ export function ReportView() {
           <CardTitle>{t("report.failed.title")}</CardTitle>
           <CardDescription>{t("report.failed.description")}</CardDescription>
         </CardHeader>
-        {report.error ? <CardContent className="text-sm text-muted-foreground">{report.error}</CardContent> : null}
+        {report.error ? (
+          <CardContent className="text-sm text-muted-foreground">{report.error}</CardContent>
+        ) : null}
       </Card>
     );
   }
