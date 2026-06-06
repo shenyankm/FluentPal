@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 1440
 
     database_url: str = "sqlite:///./fluentpal.db"
+    # Local/dev bootstrap: apply Alembic migrations on startup so the app is
+    # runnable without a separate command. Set to false in production, where the
+    # schema must be migrated explicitly via ``alembic upgrade head``.
+    auto_migrate: bool = True
     redis_url: str | None = None
     rate_limit_per_minute: int = 600
 

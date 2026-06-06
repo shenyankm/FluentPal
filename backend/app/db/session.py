@@ -35,8 +35,34 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield db
 
 
+def _run_migrations_sync() -> None:
+    """Apply Alembic migrations up to head.
+
+    The schema is owned by reviewed Alembic revisions, not runtime metadata
+    creation. This keeps local/dev startup runnable while using the same
+    migrations that production applies through ``alembic upgrade head``.
+    """
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    backend_root = Path(__file__).resolve().parents[2]
+    alembic_cfg = Config(str(backend_root / "alembic.ini"))
+    # ``alembic/env.py`` derives the real connection URL from application
+    # settings, so the URL is not configured here.
+    alembic_cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    command.upgrade(alembic_cfg, "head")
+
+
 async def init_database() -> None:
+    """Bootstrap the database for local/dev runs.
+
+    Production deployments apply migrations out of band and set
+    ``AUTO_MIGRATE=false`` so application startup never mutates the schema.
+    """
     from backend.app.db import models  # noqa: F401
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    if not get_settings().auto_migrate:
+        return
+    await asyncio.to_thread(_run_migrations_sync)

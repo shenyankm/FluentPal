@@ -37,7 +37,7 @@ class ScenarioPhrase(Base, TimestampMixin):
     __tablename__ = "scenario_phrases"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    scenario_id: Mapped[str] = mapped_column(ForeignKey("scenarios.id", ondelete="CASCADE"))
+    scenario_id: Mapped[str] = mapped_column(ForeignKey("scenarios.id", ondelete="CASCADE"), index=True)
     text: Mapped[str] = mapped_column(Text)
     translation: Mapped[str] = mapped_column(Text, default="")
     usage_note: Mapped[str] = mapped_column(Text, default="")
@@ -48,7 +48,7 @@ class Rubric(Base, TimestampMixin):
     __tablename__ = "rubrics"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    scenario_id: Mapped[str | None] = mapped_column(ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=True)
+    scenario_id: Mapped[str | None] = mapped_column(ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -58,7 +58,7 @@ class RubricDimension(Base, TimestampMixin):
     __tablename__ = "rubric_dimensions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    rubric_id: Mapped[str] = mapped_column(ForeignKey("rubrics.id", ondelete="CASCADE"))
+    rubric_id: Mapped[str] = mapped_column(ForeignKey("rubrics.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(80))
     weight: Mapped[float] = mapped_column(Float, default=0.2)
     description: Mapped[str] = mapped_column(Text, default="")

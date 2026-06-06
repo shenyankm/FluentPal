@@ -44,7 +44,7 @@ class TranscriptSegment(Base, TimestampMixin):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     session_id: Mapped[str] = mapped_column(ForeignKey("practice_sessions.id", ondelete="CASCADE"), index=True)
-    turn_id: Mapped[str | None] = mapped_column(ForeignKey("conversation_turns.id", ondelete="CASCADE"), nullable=True)
+    turn_id: Mapped[str | None] = mapped_column(ForeignKey("conversation_turns.id", ondelete="CASCADE"), nullable=True, index=True)
     speaker: Mapped[str] = mapped_column(String(20))
     text: Mapped[str] = mapped_column(Text)
     start_ms: Mapped[int] = mapped_column(Integer, default=0)
