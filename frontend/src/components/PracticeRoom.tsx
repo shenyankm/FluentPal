@@ -102,6 +102,13 @@ export function PracticeRoom() {
       if (data.type === "session.ended") {
         setReport(data.payload as unknown as Report);
       }
+      if (data.type === "session.error") {
+        setStatusKey("practiceRoom.status.endFailed");
+        setMessages((current) => [
+          ...current,
+          { speaker: "system", text: "", textKey: "practiceRoom.system.endFailed" },
+        ]);
+      }
     };
   }
 

@@ -1,5 +1,6 @@
 from typing import Any
 
+import structlog
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,7 @@ from backend.app.db.session import AsyncSessionLocal
 from backend.app.schemas import CorrectionOut, ReportOut
 
 router = APIRouter()
+logger = structlog.get_logger(__name__)
 
 
 @router.websocket("/ws/practice/{session_id}")
@@ -79,11 +81,31 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
                     await db.commit()
                     await websocket.send_json({"type": "ai.interrupted", "payload": {"ok": True}})
                 elif event_type == "end":
-                    session.status = "ended"
-                    session.ended_at = utcnow()
-                    report = await ensure_report(db, session, user)
-                    add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
-                    await db.commit()
+                    session_id_for_log = session.id
+                    try:
+                        session.status = "ended"
+                        session.ended_at = utcnow()
+                        report = await ensure_report(db, session, user)
+                        add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
+                        await db.commit()
+                    except Exception as exc:
+                        # Roll back the failed end attempt. The rollback reverts the
+                        # uncommitted status/ended_at changes and expires the session
+                        # instance, leaving it un-ended so the learner can retry "end".
+                        await db.rollback()
+                        # rollback() expires every instance in the session. Re-load the
+                        # ones a retried "end" touches via async IO so the next attempt
+                        # (and the logging below) never triggers a synchronous lazy load
+                        # outside the async context.
+                        await db.refresh(session)
+                        await db.refresh(user)
+                        logger.warning(
+                            "practice.session.end_failed",
+                            session_id=session_id_for_log,
+                            error=type(exc).__name__,
+                        )
+                        await websocket.send_json({"type": "session.error", "payload": {"reason": "report_failed"}})
+                        continue
                     await websocket.send_json({"type": "session.ended", "payload": ReportOut.model_validate(report).model_dump(mode="json")})
                     await websocket.close()
                     return
