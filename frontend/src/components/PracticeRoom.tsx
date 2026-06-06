@@ -36,8 +36,22 @@ import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { endSession, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
+import {
+  AudioPlaybackQueue,
+  SilenceCommitDetector,
+  floatTo16BitPcmBase64,
+  frameRms,
+} from "@/lib/realtime-audio";
 import { cn } from "@/lib/utils";
 import type { Correction, Report } from "@/types/api";
+
+const CAPTURE_SAMPLE_RATE = 16000;
+const PLAYBACK_SAMPLE_RATE = 24000;
+const MAX_RECONNECT_ATTEMPTS = 5;
+// Each capture frame is 100ms (frameSize = sampleRate * 0.1).
+const CAPTURE_FRAME_MS = 100;
+// End an utterance after ~800ms of silence following detected speech.
+const SILENCE_COMMIT_MS = 800;
 
 type Message = { speaker: "user" | "ai" | "system"; text: string; textKey?: TranslationKey };
 
@@ -48,11 +62,17 @@ export function PracticeRoom() {
   const socket = useRef<WebSocket | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
-  const processor = useRef<ScriptProcessorNode | null>(null);
+  const workletNode = useRef<AudioWorkletNode | null>(null);
+  const sourceNode = useRef<MediaStreamAudioSourceNode | null>(null);
   const micStream = useRef<MediaStream | null>(null);
-  const lastAudioSentAt = useRef(0);
+  const playbackContext = useRef<AudioContext | null>(null);
+  const playbackQueue = useRef<AudioPlaybackQueue | null>(null);
+  const silenceDetector = useRef<SilenceCommitDetector | null>(null);
   const recordedChunks = useRef<BlobPart[]>([]);
   const recordStartedAt = useRef(0);
+  const reconnectAttempts = useRef(0);
+  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intentionalClose = useRef(false);
   const [statusKey, setStatusKey] = useState<TranslationKey>("practiceRoom.status.disconnected");
   const [streaming, setStreaming] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -63,62 +83,116 @@ export function PracticeRoom() {
   const [report, setReport] = useState<Report | null>(null);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
 
-  useEffect(() => () => socket.current?.close(), []);
+  useEffect(() => {
+    return () => {
+      intentionalClose.current = true;
+      if (reconnectTimer.current) {
+        clearTimeout(reconnectTimer.current);
+      }
+      socket.current?.close();
+      playbackQueue.current?.flush();
+      playbackContext.current?.close().catch(() => undefined);
+    };
+  }, []);
+
+  function ensurePlaybackQueue(): AudioPlaybackQueue | null {
+    if (typeof AudioContext === "undefined") {
+      return null;
+    }
+    if (!playbackContext.current) {
+      playbackContext.current = new AudioContext();
+    }
+    void playbackContext.current.resume().catch(() => undefined);
+    if (!playbackQueue.current) {
+      playbackQueue.current = new AudioPlaybackQueue(playbackContext.current, PLAYBACK_SAMPLE_RATE);
+    }
+    return playbackQueue.current;
+  }
+
+  function handleMessage(event: MessageEvent) {
+    const data = JSON.parse(event.data) as { type: string; payload: Record<string, unknown> };
+    if (data.type === "session.ready") {
+      const resumed = Boolean(data.payload.resumed);
+      setStatusKey(resumed ? "practiceRoom.status.resumed" : "practiceRoom.status.connected");
+      setMessages((current) => [
+        ...current,
+        {
+          speaker: "system",
+          text: "",
+          textKey: resumed
+            ? "practiceRoom.system.sessionResumed"
+            : "practiceRoom.system.realtimeReady",
+        },
+      ]);
+    }
+    if (data.type === "input.transcript.delta") {
+      setMessages((current) => [
+        ...current,
+        { speaker: "user", text: String(data.payload.text ?? "") },
+      ]);
+    }
+    if (data.type === "ai.text.delta") {
+      setMessages((current) => [
+        ...current,
+        { speaker: "ai", text: String(data.payload.text ?? "") },
+      ]);
+    }
+    if (data.type === "ai.audio.delta") {
+      const audio = String(data.payload.audio ?? "");
+      if (audio) {
+        ensurePlaybackQueue()?.enqueue(audio);
+      }
+    }
+    if (data.type === "ai.interrupted") {
+      playbackQueue.current?.flush();
+    }
+    if (data.type === "correction.card") {
+      setCorrections((current) => [data.payload as unknown as Correction, ...current]);
+    }
+    if (data.type === "session.ended") {
+      intentionalClose.current = true;
+      setReport(data.payload as unknown as Report);
+    }
+  }
+
+  function openSocket() {
+    // Authentication rides on the HttpOnly session cookie sent with the handshake;
+    // no browser-readable token is placed in the URL.
+    const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`));
+    socket.current = ws;
+    ws.onopen = () => {
+      reconnectAttempts.current = 0;
+    };
+    ws.onerror = () => setStatusKey("practiceRoom.status.fallbackReady");
+    ws.onmessage = handleMessage;
+    ws.onclose = () => {
+      if (intentionalClose.current) {
+        setStatusKey("practiceRoom.status.closed");
+        return;
+      }
+      if (reconnectAttempts.current >= MAX_RECONNECT_ATTEMPTS) {
+        setStatusKey("practiceRoom.status.closed");
+        return;
+      }
+      reconnectAttempts.current += 1;
+      setStatusKey("practiceRoom.status.reconnecting");
+      setMessages((current) => [
+        ...current,
+        { speaker: "system", text: "", textKey: "practiceRoom.system.reconnecting" },
+      ]);
+      const delay = Math.min(4000, 500 * 2 ** (reconnectAttempts.current - 1));
+      reconnectTimer.current = setTimeout(() => openSocket(), delay);
+    };
+  }
 
   function connect() {
     if (params.sessionId === "demo-session") {
       setStatusKey("practiceRoom.status.demoMode");
       return;
     }
-    // Authentication rides on the HttpOnly session cookie sent with the handshake;
-    // no browser-readable token is placed in the URL.
-    const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`));
-    socket.current = ws;
-    ws.onopen = () => setStatusKey("practiceRoom.status.connected");
-    ws.onclose = () => setStatusKey("practiceRoom.status.closed");
-    ws.onerror = () => setStatusKey("practiceRoom.status.fallbackReady");
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data) as { type: string; payload: Record<string, unknown> };
-      if (data.type === "session.ready") {
-        setMessages((current) => [
-          ...current,
-          { speaker: "system", text: "", textKey: "practiceRoom.system.realtimeReady" },
-        ]);
-      }
-      if (data.type === "input.transcript.delta") {
-        setMessages((current) => [
-          ...current,
-          { speaker: "user", text: String(data.payload.text ?? "") },
-        ]);
-      }
-      if (data.type === "ai.text.delta") {
-        setMessages((current) => [
-          ...current,
-          { speaker: "ai", text: String(data.payload.text ?? "") },
-        ]);
-      }
-      if (data.type === "correction.card") {
-        setCorrections((current) => [data.payload as unknown as Correction, ...current]);
-      }
-      if (data.type === "session.ended") {
-        setReport(data.payload as unknown as Report);
-      }
-    };
-  }
-
-  function pcm16Base64(input: Float32Array) {
-    const buffer = new ArrayBuffer(input.length * 2);
-    const view = new DataView(buffer);
-    for (let index = 0; index < input.length; index += 1) {
-      const sample = Math.max(-1, Math.min(1, input[index] ?? 0));
-      view.setInt16(index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-    }
-    let binary = "";
-    const bytes = new Uint8Array(buffer);
-    for (let index = 0; index < bytes.byteLength; index += 1) {
-      binary += String.fromCharCode(bytes[index] ?? 0);
-    }
-    return window.btoa(binary);
+    intentionalClose.current = false;
+    reconnectAttempts.current = 0;
+    openSocket();
   }
 
   async function saveRecording(blob: Blob) {
@@ -137,20 +211,40 @@ export function PracticeRoom() {
     }
   }
 
+  // Send one audio.commit so the relay materializes the buffered utterance into
+  // a single turn. Used on a detected silence boundary and when the mic stops.
+  function commitUtterance() {
+    if (socket.current?.readyState === WebSocket.OPEN) {
+      socket.current.send(JSON.stringify({ type: "audio.commit", payload: { text: draft } }));
+    }
+  }
+
+  function stopStreaming() {
+    // Flush any speech captured before the mic was turned off.
+    if (silenceDetector.current?.hasSpeech) {
+      commitUtterance();
+    }
+    silenceDetector.current = null;
+    if (recorder.current?.state === "recording") {
+      recorder.current.stop();
+    }
+    workletNode.current?.port.close();
+    workletNode.current?.disconnect();
+    sourceNode.current?.disconnect();
+    audioContext.current?.close().catch(() => undefined);
+    micStream.current?.getTracks().forEach((track) => track.stop());
+    workletNode.current = null;
+    sourceNode.current = null;
+    audioContext.current = null;
+    micStream.current = null;
+    recorder.current = null;
+    setStreaming(false);
+    setStatusKey("practiceRoom.status.micStopped");
+  }
+
   async function requestMic() {
     if (streaming) {
-      if (recorder.current?.state === "recording") {
-        recorder.current.stop();
-      }
-      processor.current?.disconnect();
-      audioContext.current?.close().catch(() => undefined);
-      micStream.current?.getTracks().forEach((track) => track.stop());
-      processor.current = null;
-      audioContext.current = null;
-      micStream.current = null;
-      recorder.current = null;
-      setStreaming(false);
-      setStatusKey("practiceRoom.status.micStopped");
+      stopStreaming();
       return;
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -175,40 +269,56 @@ export function PracticeRoom() {
       mediaRecorder.start(1000);
       recorder.current = mediaRecorder;
     }
-    const context = new AudioContext({ sampleRate: 16000 });
+    const context = new AudioContext({ sampleRate: CAPTURE_SAMPLE_RATE });
+    await context.audioWorklet.addModule("/worklets/pcm-capture-worklet.js");
     const source = context.createMediaStreamSource(stream);
-    const node = context.createScriptProcessor(4096, 1, 1);
-    node.onaudioprocess = (event) => {
+    const node = new AudioWorkletNode(context, "pcm-capture-processor", {
+      processorOptions: { frameSize: Math.round(CAPTURE_SAMPLE_RATE * 0.1) },
+    });
+    // Track per-frame loudness so we can commit on a natural pause in speech.
+    silenceDetector.current = new SilenceCommitDetector({
+      frameMs: CAPTURE_FRAME_MS,
+      silenceMs: SILENCE_COMMIT_MS,
+    });
+    node.port.onmessage = (event) => {
       if (socket.current?.readyState !== WebSocket.OPEN) {
         return;
       }
-      const now = Date.now();
-      if (now - lastAudioSentAt.current < 900) {
-        return;
-      }
-      lastAudioSentAt.current = now;
-      const input = event.inputBuffer.getChannelData(0);
+      const frame = event.data as Float32Array;
+      // Keep streaming every frame; the relay only buffers until audio.commit.
       socket.current.send(
         JSON.stringify({
           type: "audio.append",
           payload: {
-            audio: pcm16Base64(input),
+            audio: floatTo16BitPcmBase64(frame),
             text: draft,
           },
         }),
       );
+      // After ~800ms of silence following speech, end the utterance with one commit.
+      if (silenceDetector.current?.observe(frameRms(frame))) {
+        commitUtterance();
+      }
     };
     source.connect(node);
     node.connect(context.destination);
     audioContext.current = context;
-    processor.current = node;
+    sourceNode.current = source;
+    workletNode.current = node;
     setStreaming(true);
     setStatusKey("practiceRoom.status.micStreaming");
   }
 
+  function bargeIn() {
+    playbackQueue.current?.flush();
+    socket.current?.send(JSON.stringify({ type: "barge_in", payload: {} }));
+  }
+
   function sendTurn() {
     if (socket.current?.readyState === WebSocket.OPEN) {
+      // Buffer the draft text, then immediately commit it as one explicit turn.
       socket.current.send(JSON.stringify({ type: "audio.append", payload: { text: draft } }));
+      socket.current.send(JSON.stringify({ type: "audio.commit", payload: { text: draft } }));
     } else {
       setMessages((current) => [
         ...current,
@@ -240,6 +350,7 @@ export function PracticeRoom() {
 
   async function finish() {
     if (socket.current?.readyState === WebSocket.OPEN) {
+      intentionalClose.current = true;
       socket.current.send(JSON.stringify({ type: "end", payload: {} }));
       return;
     }
@@ -389,12 +500,7 @@ export function PracticeRoom() {
               <Mic data-icon="inline-start" />
               {streaming ? t("practiceRoom.actions.stopMic") : t("practiceRoom.actions.streamMic")}
             </Button>
-            <Button
-              onClick={() =>
-                socket.current?.send(JSON.stringify({ type: "barge_in", payload: {} }))
-              }
-              variant="outline"
-            >
+            <Button onClick={bargeIn} variant="outline">
               <Pause data-icon="inline-start" />
               {t("practiceRoom.actions.bargeIn")}
             </Button>
