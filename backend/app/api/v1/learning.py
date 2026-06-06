@@ -140,7 +140,7 @@ async def pronunciation_assess(payload: PronunciationIn, current_user: Annotated
                 if response is not None:
                     metrics = parse_provider_response(response, text=payload.text, reference_text=payload.reference_text)
                     source = "provider"
-                    provider = client.settings.aliyun_bailian_speech_model
+                    provider = client.settings.aliyun_bailian_asr_model
 
     if metrics is None:
         metrics = fallback_assessment(payload.text, reference_text=payload.reference_text, duration_sec=payload.duration_sec, pause_sec=payload.pause_sec)

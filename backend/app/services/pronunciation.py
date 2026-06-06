@@ -35,6 +35,26 @@ def _coerce_int(value: Any, default: int = 0) -> int:
         return default
 
 
+def _transcript_from_choices(response: dict[str, Any]) -> str:
+    """Read the recognized text from an OpenAI-compatible chat-completions shape.
+
+    The speech client already normalizes ``transcript``, but parsing ``choices``
+    here too keeps the parser usable directly against a raw provider payload.
+    """
+
+    choices = response.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return ""
+    first = choices[0]
+    message = first.get("message") if isinstance(first, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        return "".join(part.get("text", "") for part in content if isinstance(part, dict)).strip()
+    return ""
+
+
 def parse_provider_response(response: dict[str, Any], *, text: str = "", reference_text: str | None = None) -> dict[str, Any]:
     """Map a speech-evaluation provider payload onto FluentPal metrics.
 
@@ -44,7 +64,7 @@ def parse_provider_response(response: dict[str, Any], *, text: str = "", referen
     stored record reflects what was actually recognized.
     """
 
-    transcript = str(response.get("transcript") or response.get("text") or text or "")
+    transcript = str(response.get("transcript") or response.get("text") or _transcript_from_choices(response) or text or "")
 
     duration_sec = _coerce_float(response.get("duration_sec", response.get("duration", 5.0)), 5.0)
     pause_sec = _coerce_float(response.get("pause_sec", response.get("silence_sec", 0.5)), 0.5)

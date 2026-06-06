@@ -1,17 +1,45 @@
 """Speech-evaluation provider client for pronunciation assessment.
 
-Wraps an OpenAI-compatible ASR / speech-evaluation endpoint (Aliyun Bailian's
-speech model). When no API key is configured the client returns ``None`` so the
-caller can fall back to the text heuristic. This keeps local tests and
-no-provider demos working without any network access.
+Transcribes learner audio through Aliyun Bailian / DashScope's OpenAI-compatible
+``/chat/completions`` endpoint using an audio-capable Qwen-Omni model. The audio
+is sent inline as a base64 ``input_audio`` data URI and the recognized text is
+returned to the caller as a raw provider payload.
+
+When no API key is configured the client returns ``None`` so the caller can fall
+back to the text heuristic, which keeps local tests and no-provider demos working
+without any network access. A provider failure is logged once (status / exception
+class only, never the key or audio payload) and also degrades to ``None``.
 """
 
 import base64
+import logging
 from typing import Any
 
 import httpx
 
 from backend.app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
+
+# Magic-byte prefixes -> the ``format`` hint the Omni model expects. DashScope
+# infers the codec from this hint, so a wrong/missing value can reject the call.
+_AUDIO_FORMAT_SIGNATURES: tuple[tuple[bytes, str], ...] = (
+    (b"RIFF", "wav"),
+    (b"OggS", "ogg"),
+    (b"fLaC", "flac"),
+    (b"ID3", "mp3"),
+    (b"\x1aE\xdf\xa3", "webm"),  # EBML header (webm / mka)
+)
+
+
+def _detect_audio_format(audio: bytes) -> str:
+    for signature, fmt in _AUDIO_FORMAT_SIGNATURES:
+        if audio.startswith(signature):
+            return fmt
+    # MP3 frames may start with a sync word instead of an ID3 tag.
+    if audio[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "mp3"
+    return "wav"
 
 
 class SpeechAssessmentClient:
@@ -23,34 +51,79 @@ class SpeechAssessmentClient:
         return bool(self.settings.bailian_api_key)
 
     async def assess_audio(self, *, audio: bytes, reference_text: str | None = None) -> dict[str, Any] | None:
-        """Send audio to the speech model and return a raw provider payload.
+        """Transcribe audio and return a raw provider payload.
 
         Returns ``None`` when the provider is not configured or the call fails,
-        signalling the caller to use the fallback heuristic instead.
+        signalling the caller to use the fallback heuristic instead. The returned
+        dict carries the recognized ``transcript`` and the verbatim provider
+        ``choices`` so :func:`parse_provider_response` can read either shape.
         """
 
         api_key = self.settings.bailian_api_key
         if not api_key:
             return None
 
-        url = f"{self.settings.aliyun_bailian_endpoint.rstrip('/')}/audio/transcriptions"
+        url = f"{self.settings.aliyun_bailian_endpoint.rstrip('/')}/chat/completions"
+        audio_format = _detect_audio_format(audio)
         audio_base64 = base64.b64encode(audio).decode("ascii")
+        data_uri = f"data:audio/{audio_format};base64,{audio_base64}"
+        instruction = "Transcribe the spoken English in this audio. Output only the verbatim transcription with no extra commentary."
+        if reference_text:
+            instruction = f"Transcribe the spoken English in this audio verbatim. Output only the transcription text. For reference, the speaker was asked to say: {reference_text}"
+
+        payload = {
+            "model": self.settings.aliyun_bailian_asr_model,
+            "modalities": ["text"],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "input_audio", "input_audio": {"data": data_uri, "format": audio_format}},
+                        {"type": "text", "text": instruction},
+                    ],
+                }
+            ],
+        }
+
         try:
-            async with httpx.AsyncClient(timeout=30) as client:
-                response = await client.post(
-                    url,
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    json={
-                        "model": self.settings.aliyun_bailian_speech_model,
-                        "audio": audio_base64,
-                        "reference_text": reference_text or "",
-                        "response_format": "json",
-                    },
-                )
+            async with httpx.AsyncClient(timeout=60) as client:
+                response = await client.post(url, headers={"Authorization": f"Bearer {api_key}"}, json=payload)
                 response.raise_for_status()
                 data = response.json()
-                if isinstance(data, dict):
-                    return data
-                return None
-        except Exception:
+        except httpx.HTTPStatusError as exc:
+            logger.warning(
+                "speech_assessment_provider_failed status=%s model=%s",
+                exc.response.status_code,
+                self.settings.aliyun_bailian_asr_model,
+            )
             return None
+        except Exception as exc:  # noqa: BLE001 - log once, then degrade to fallback
+            logger.warning(
+                "speech_assessment_provider_failed error=%s model=%s",
+                type(exc).__name__,
+                self.settings.aliyun_bailian_asr_model,
+            )
+            return None
+
+        if not isinstance(data, dict):
+            logger.warning("speech_assessment_provider_failed error=UnexpectedPayloadType model=%s", self.settings.aliyun_bailian_asr_model)
+            return None
+
+        data["transcript"] = _extract_transcript(data)
+        return data
+
+
+def _extract_transcript(data: dict[str, Any]) -> str:
+    """Pull the recognized text out of an OpenAI-compatible chat response."""
+
+    choices = data.get("choices")
+    if isinstance(choices, list) and choices:
+        message = choices[0].get("message") if isinstance(choices[0], dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(content, str):
+            return content.strip()
+        # Some multimodal responses return a list of content parts.
+        if isinstance(content, list):
+            parts = [part.get("text", "") for part in content if isinstance(part, dict)]
+            return "".join(parts).strip()
+    return ""

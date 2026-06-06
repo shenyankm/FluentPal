@@ -75,6 +75,39 @@ def test_parse_provider_response_overrides_and_clamps() -> None:
     assert metrics["transcript"] == "I am working on improving my spoken English"
 
 
+def test_parse_provider_response_reads_chat_completions_shape() -> None:
+    # Sanitized sample observed from DashScope qwen3-omni-flash chat/completions
+    # (OpenAI-compatible) with an input_audio base64 message.
+    response = {
+        "choices": [
+            {
+                "message": {"content": "I am working on improving my spoken English", "role": "assistant"},
+                "finish_reason": "stop",
+                "index": 0,
+            }
+        ],
+        "object": "chat.completion",
+        "usage": {"prompt_tokens": 45, "completion_tokens": 9, "total_tokens": 54},
+        "model": "qwen3-omni-flash",
+        "id": "chatcmpl-sanitized",
+    }
+    metrics = parse_provider_response(response, text="", reference_text="I am working on improving my spoken English")
+    assert metrics["transcript"] == "I am working on improving my spoken English"
+    assert 0 <= metrics["score"] <= 100
+    assert metrics["completeness"] == 1.0
+
+
+def test_parse_provider_response_empty_choices_falls_back_to_text() -> None:
+    # Empty transcription (e.g. a non-speech tone) must not raise; the supplied
+    # text is used so the record still stores something meaningful.
+    response = {
+        "choices": [{"message": {"content": "", "role": "assistant"}, "finish_reason": "stop", "index": 0}],
+        "model": "qwen3-omni-flash",
+    }
+    metrics = parse_provider_response(response, text="hello world", reference_text=None)
+    assert metrics["transcript"] == "hello world"
+
+
 def test_parse_provider_response_tolerates_empty_payload() -> None:
     metrics = parse_provider_response({}, text="hello world", reference_text=None)
     assert metrics["transcript"] == "hello world"
