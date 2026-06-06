@@ -21,6 +21,75 @@ export function floatTo16BitPcmBase64(input: Float32Array): string {
   return btoa(binary);
 }
 
+/** Root-mean-square amplitude of a Float32 frame (0 = silence, 1 = full scale). */
+export function frameRms(frame: Float32Array): number {
+  if (frame.length === 0) {
+    return 0;
+  }
+  let sum = 0;
+  for (let index = 0; index < frame.length; index += 1) {
+    const sample = frame[index] ?? 0;
+    sum += sample * sample;
+  }
+  return Math.sqrt(sum / frame.length);
+}
+
+/**
+ * Detects the end of an utterance from a stream of capture-frame RMS values.
+ *
+ * The relay buffers ``audio.append`` frames and only materializes a turn on
+ * ``audio.commit``. This pure helper decides when to emit that commit: once
+ * speech has been detected (a frame above ``speechThreshold``), a continuous
+ * run of quiet frames whose total duration reaches ``silenceMs`` marks the end
+ * of the utterance. ``observe`` returns ``true`` exactly once per utterance, on
+ * the frame that crosses the silence boundary; the detector then resets so the
+ * next utterance is tracked independently. Keeping this logic framework-free
+ * makes it unit-testable without an AudioContext.
+ */
+export class SilenceCommitDetector {
+  private readonly frameMs: number;
+  private readonly silenceMs: number;
+  private readonly speechThreshold: number;
+  private speechSeen = false;
+  private quietMs = 0;
+
+  constructor(options: { frameMs: number; silenceMs?: number; speechThreshold?: number }) {
+    this.frameMs = options.frameMs;
+    this.silenceMs = options.silenceMs ?? 800;
+    this.speechThreshold = options.speechThreshold ?? 0.01;
+  }
+
+  /** Feed one frame's RMS; returns true when the utterance just ended. */
+  observe(rms: number): boolean {
+    if (rms >= this.speechThreshold) {
+      this.speechSeen = true;
+      this.quietMs = 0;
+      return false;
+    }
+    if (!this.speechSeen) {
+      // Leading silence before any speech is ignored.
+      return false;
+    }
+    this.quietMs += this.frameMs;
+    if (this.quietMs >= this.silenceMs) {
+      this.reset();
+      return true;
+    }
+    return false;
+  }
+
+  /** Clear accumulated state so the next utterance is tracked from scratch. */
+  reset(): void {
+    this.speechSeen = false;
+    this.quietMs = 0;
+  }
+
+  /** Whether speech has been observed since the last commit/reset. */
+  get hasSpeech(): boolean {
+    return this.speechSeen;
+  }
+}
+
 /** Decode a base64 PCM16 chunk into a normalized Float32Array. */
 export function pcm16Base64ToFloat32(base64: string): Float32Array {
   const binary = atob(base64);

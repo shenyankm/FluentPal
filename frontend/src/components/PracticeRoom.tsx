@@ -36,13 +36,17 @@ import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { endSession, getToken, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
-import { AudioPlaybackQueue, floatTo16BitPcmBase64 } from "@/lib/realtime-audio";
+import { AudioPlaybackQueue, SilenceCommitDetector, floatTo16BitPcmBase64, frameRms } from "@/lib/realtime-audio";
 import { cn } from "@/lib/utils";
 import type { Correction, Report } from "@/types/api";
 
 const CAPTURE_SAMPLE_RATE = 16000;
 const PLAYBACK_SAMPLE_RATE = 24000;
 const MAX_RECONNECT_ATTEMPTS = 5;
+// Each capture frame is 100ms (frameSize = sampleRate * 0.1).
+const CAPTURE_FRAME_MS = 100;
+// End an utterance after ~800ms of silence following detected speech.
+const SILENCE_COMMIT_MS = 800;
 
 type Message = { speaker: "user" | "ai" | "system"; text: string; textKey?: TranslationKey };
 
@@ -58,6 +62,7 @@ export function PracticeRoom() {
   const micStream = useRef<MediaStream | null>(null);
   const playbackContext = useRef<AudioContext | null>(null);
   const playbackQueue = useRef<AudioPlaybackQueue | null>(null);
+  const silenceDetector = useRef<SilenceCommitDetector | null>(null);
   const recordedChunks = useRef<BlobPart[]>([]);
   const recordStartedAt = useRef(0);
   const reconnectAttempts = useRef(0);
@@ -182,7 +187,20 @@ export function PracticeRoom() {
     }
   }
 
+  // Send one audio.commit so the relay materializes the buffered utterance into
+  // a single turn. Used on a detected silence boundary and when the mic stops.
+  function commitUtterance() {
+    if (socket.current?.readyState === WebSocket.OPEN) {
+      socket.current.send(JSON.stringify({ type: "audio.commit", payload: { text: draft } }));
+    }
+  }
+
   function stopStreaming() {
+    // Flush any speech captured before the mic was turned off.
+    if (silenceDetector.current?.hasSpeech) {
+      commitUtterance();
+    }
+    silenceDetector.current = null;
     if (recorder.current?.state === "recording") {
       recorder.current.stop();
     }
@@ -233,11 +251,14 @@ export function PracticeRoom() {
     const node = new AudioWorkletNode(context, "pcm-capture-processor", {
       processorOptions: { frameSize: Math.round(CAPTURE_SAMPLE_RATE * 0.1) },
     });
+    // Track per-frame loudness so we can commit on a natural pause in speech.
+    silenceDetector.current = new SilenceCommitDetector({ frameMs: CAPTURE_FRAME_MS, silenceMs: SILENCE_COMMIT_MS });
     node.port.onmessage = (event) => {
       if (socket.current?.readyState !== WebSocket.OPEN) {
         return;
       }
       const frame = event.data as Float32Array;
+      // Keep streaming every frame; the relay only buffers until audio.commit.
       socket.current.send(
         JSON.stringify({
           type: "audio.append",
@@ -247,6 +268,10 @@ export function PracticeRoom() {
           },
         }),
       );
+      // After ~800ms of silence following speech, end the utterance with one commit.
+      if (silenceDetector.current?.observe(frameRms(frame))) {
+        commitUtterance();
+      }
     };
     source.connect(node);
     node.connect(context.destination);
@@ -264,7 +289,9 @@ export function PracticeRoom() {
 
   function sendTurn() {
     if (socket.current?.readyState === WebSocket.OPEN) {
+      // Buffer the draft text, then immediately commit it as one explicit turn.
       socket.current.send(JSON.stringify({ type: "audio.append", payload: { text: draft } }));
+      socket.current.send(JSON.stringify({ type: "audio.commit", payload: { text: draft } }));
     } else {
       setMessages((current) => [
         ...current,

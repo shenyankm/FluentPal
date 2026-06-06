@@ -1,5 +1,3 @@
-from typing import Any
-
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,15 +51,40 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
 async def _serve_session(websocket: WebSocket, db: AsyncSession, user: User, session: PracticeSession) -> None:
     realtime = BailianRealtimeClient()
     provider: RealtimeSession | None = None
+    # Buffered text drafts streamed via audio.append frames; flushed on commit.
+    pending_text: str | None = None
+    has_audio = False
     try:
         while True:
             event = await websocket.receive_json()
             event_type = event.get("type")
             payload = event.get("payload", {})
             if event_type == "audio.append":
+                # Buffer only: append audio to the provider and remember the latest
+                # draft text. No turn and no response are created per frame; with the
+                # mic open this fires ~10x/second so committing here would create
+                # roughly ten full turns per second.
                 if provider is None:
                     provider = await realtime.open_session()
-                await _handle_turn(websocket, db, user, session, provider, payload)
+                audio_payload = payload.get("audio")
+                if isinstance(audio_payload, str) and audio_payload:
+                    await provider.append_audio(audio_payload)
+                    has_audio = True
+                text_payload = payload.get("text")
+                if isinstance(text_payload, str) and text_payload:
+                    pending_text = text_payload
+            elif event_type == "audio.commit":
+                # Explicit utterance end: commit buffered audio, create one response,
+                # stream its events, and persist exactly one ConversationTurn plus
+                # correction for the utterance.
+                if provider is None:
+                    provider = await realtime.open_session()
+                text_payload = payload.get("text")
+                if isinstance(text_payload, str) and text_payload:
+                    pending_text = text_payload
+                await _handle_turn(websocket, db, user, session, provider, pending_text, has_audio)
+                pending_text = None
+                has_audio = False
             elif event_type == "barge_in":
                 if provider is not None:
                     await provider.cancel_response()
@@ -84,15 +107,19 @@ async def _serve_session(websocket: WebSocket, db: AsyncSession, user: User, ses
             await provider.close()
 
 
-async def _handle_turn(websocket: WebSocket, db: AsyncSession, user: User, session: PracticeSession, provider: RealtimeSession, payload: dict[str, Any]) -> None:
-    text = str(payload.get("text") or "I want improve my English for interviews.")
+async def _handle_turn(websocket: WebSocket, db: AsyncSession, user: User, session: PracticeSession, provider: RealtimeSession, pending_text: str | None, has_audio: bool) -> None:
+    """Commit one buffered utterance and persist a single turn plus correction.
+
+    Audio frames were already streamed to the provider via ``append_audio`` during
+    ``audio.append`` events. Here we only commit the buffer, request one response,
+    stream the resulting deltas, and write exactly one user turn and AI turn.
+    """
+    text = str(pending_text or "I want improve my English for interviews.")
     ai_text = "Good. Now add one specific result so your answer sounds stronger."
     audio_deltas: list[str] = []
-    audio_payload = payload.get("audio")
 
-    if isinstance(audio_payload, str) and audio_payload:
+    if has_audio:
         try:
-            await provider.append_audio(audio_payload)
             await provider.commit_audio()
             await provider.create_response()
             transcript_parts: list[str] = []
@@ -117,7 +144,7 @@ async def _handle_turn(websocket: WebSocket, db: AsyncSession, user: User, sessi
         turn_index=await next_turn_index(db, session.id),
         speaker="user",
         text=text,
-        metadata_json={"source": "websocket", "audio_chunk": bool(audio_payload)},
+        metadata_json={"source": "websocket", "audio_chunk": has_audio},
     )
     db.add(user_turn)
     await db.flush()

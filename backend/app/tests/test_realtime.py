@@ -15,7 +15,7 @@ for key in [
     os.environ[key] = ""
 
 from backend.app.ai.realtime import BailianRealtimeClient, FallbackRealtimeSession  # noqa: E402
-from backend.app.db.models import AuditLog  # noqa: E402
+from backend.app.db.models import AuditLog, ConversationTurn  # noqa: E402
 from backend.app.db.session import AsyncSessionLocal  # noqa: E402
 from backend.app.main import create_app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -90,7 +90,17 @@ def test_fallback_session_cancel_short_circuits_response() -> None:
     assert types[-1] == "response.done"
 
 
-def test_ws_streams_audio_deltas_and_records_turn() -> None:
+def _turn_count(session_id: str, speaker: str) -> int:
+    async def run() -> int:
+        async with AsyncSessionLocal() as db:
+            value = await db.scalar(select(func.count()).select_from(ConversationTurn).where(ConversationTurn.session_id == session_id, ConversationTurn.speaker == speaker))
+            return int(value or 0)
+
+    return asyncio.run(run())
+
+
+def test_ws_buffers_appends_and_commits_single_turn() -> None:
+    """append x N only buffers audio; the commit creates exactly one turn."""
     with make_client() as client:
         token = auth_token(client)
         headers = {"Authorization": f"Bearer {token}"}
@@ -101,7 +111,11 @@ def test_ws_streams_audio_deltas_and_records_turn() -> None:
             assert ready["type"] == "session.ready"
             assert ready["payload"]["resumed"] is False
             assert ready["payload"]["fallback"] is True
-            ws.send_json({"type": "audio.append", "payload": {"text": "I want improve my answer.", "audio": audio_chunk}})
+            # Stream several capture frames; none of these may create a turn.
+            for _ in range(5):
+                ws.send_json({"type": "audio.append", "payload": {"text": "I want improve my answer.", "audio": audio_chunk}})
+            # Explicit utterance end commits the buffered audio into one turn.
+            ws.send_json({"type": "audio.commit", "payload": {"text": "I want improve my answer."}})
             received: list[dict[str, object]] = []
             while True:
                 message = ws.receive_json()
@@ -120,6 +134,29 @@ def test_ws_streams_audio_deltas_and_records_turn() -> None:
             assert first_payload["audio"]
             ws.send_json({"type": "end", "payload": {}})
             assert ws.receive_json()["type"] == "session.ended"
+        # Despite five append frames, exactly one user turn and one AI turn exist.
+        assert _turn_count(session_id, "user") == 1
+        assert _turn_count(session_id, "ai") == 1
+
+
+def test_ws_append_without_commit_records_no_turn() -> None:
+    """Buffering frames without a commit must not persist any turn."""
+    with make_client() as client:
+        token = auth_token(client)
+        headers = {"Authorization": f"Bearer {token}"}
+        session_id = _create_session(client, headers)
+        audio_chunk = base64.b64encode(b"\x00\x00" * 16).decode("ascii")
+        with client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws:
+            assert ws.receive_json()["type"] == "session.ready"
+            for _ in range(10):
+                ws.send_json({"type": "audio.append", "payload": {"audio": audio_chunk}})
+            # No commit: round-trip a benign event to confirm frames were consumed.
+            ws.send_json({"type": "noop", "payload": {}})
+            assert ws.receive_json()["type"] == "pong"
+            ws.send_json({"type": "end", "payload": {}})
+            assert ws.receive_json()["type"] == "session.ended"
+        assert _turn_count(session_id, "user") == 0
+        assert _turn_count(session_id, "ai") == 0
 
 
 def test_ws_barge_in_records_interruption() -> None:

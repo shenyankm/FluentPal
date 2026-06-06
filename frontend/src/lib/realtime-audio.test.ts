@@ -1,6 +1,63 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AudioPlaybackQueue, floatTo16BitPcmBase64, pcm16Base64ToFloat32 } from "@/lib/realtime-audio";
+import { AudioPlaybackQueue, SilenceCommitDetector, floatTo16BitPcmBase64, frameRms, pcm16Base64ToFloat32 } from "@/lib/realtime-audio";
+
+describe("frameRms", () => {
+  it("is zero for silence and positive for signal", () => {
+    expect(frameRms(new Float32Array([0, 0, 0]))).toBe(0);
+    expect(frameRms(new Float32Array(0))).toBe(0);
+    expect(frameRms(new Float32Array([0.5, -0.5]))).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe("SilenceCommitDetector", () => {
+  const loud = 0.2;
+  const quiet = 0.0;
+
+  it("commits after silenceMs of quiet following speech", () => {
+    // frameMs=100, silenceMs=800 => commit on the 8th consecutive quiet frame.
+    const detector = new SilenceCommitDetector({ frameMs: 100, silenceMs: 800, speechThreshold: 0.01 });
+    expect(detector.observe(loud)).toBe(false);
+    let committed = false;
+    for (let i = 0; i < 7; i += 1) {
+      expect(detector.observe(quiet)).toBe(false);
+    }
+    committed = detector.observe(quiet);
+    expect(committed).toBe(true);
+  });
+
+  it("ignores silence before any speech", () => {
+    const detector = new SilenceCommitDetector({ frameMs: 100, silenceMs: 200 });
+    for (let i = 0; i < 10; i += 1) {
+      expect(detector.observe(quiet)).toBe(false);
+    }
+    expect(detector.hasSpeech).toBe(false);
+  });
+
+  it("resets the quiet run when speech resumes", () => {
+    const detector = new SilenceCommitDetector({ frameMs: 100, silenceMs: 300 });
+    detector.observe(loud);
+    expect(detector.observe(quiet)).toBe(false);
+    expect(detector.observe(quiet)).toBe(false);
+    // Speech resumes before the 300ms boundary; the quiet run restarts.
+    expect(detector.observe(loud)).toBe(false);
+    expect(detector.observe(quiet)).toBe(false);
+    expect(detector.observe(quiet)).toBe(false);
+    expect(detector.observe(quiet)).toBe(true);
+  });
+
+  it("tracks a fresh utterance after a commit", () => {
+    const detector = new SilenceCommitDetector({ frameMs: 100, silenceMs: 200 });
+    detector.observe(loud);
+    detector.observe(quiet);
+    expect(detector.observe(quiet)).toBe(true);
+    // After committing it must require speech again before the next commit.
+    expect(detector.observe(quiet)).toBe(false);
+    detector.observe(loud);
+    detector.observe(quiet);
+    expect(detector.observe(quiet)).toBe(true);
+  });
+});
 
 describe("pcm conversion", () => {
   it("round-trips a float frame through base64 PCM16", () => {
