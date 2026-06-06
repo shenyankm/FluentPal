@@ -37,11 +37,23 @@ pnpm install
 python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 ```
 
+Provision the database schema with Alembic migrations:
+
+```bash
+python -m alembic -c backend/alembic.ini upgrade head
+```
+
 Run backend:
 
 ```bash
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+The schema is owned by reviewed Alembic revisions, not runtime metadata
+creation. For local/dev convenience the app applies migrations on startup when
+`AUTO_MIGRATE=true` (the default). In production, set `AUTO_MIGRATE=false` and
+run `alembic upgrade head` as an explicit deploy step so application startup
+never mutates the schema.
 
 Run frontend:
 
