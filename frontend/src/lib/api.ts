@@ -31,6 +31,19 @@ export function clearToken(): void {
   window.localStorage.removeItem("fluentpal_token");
 }
 
+async function readErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    if (typeof parsed.detail === "string" && parsed.detail.length > 0) {
+      return parsed.detail;
+    }
+  } catch {
+    // Body was not JSON; fall back to the raw text below.
+  }
+  return body;
+}
+
 const LOGIN_PATH = "/auth/login";
 
 // Auth endpoints handle their own 401s inline (e.g. wrong password on the
@@ -70,7 +83,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     if (response.status === 401 && !isAuthEndpoint(path)) {
       handleUnauthenticated();
     }
-    throw new Error(await response.text());
+    throw new Error(await readErrorMessage(response));
   }
   const envelope = (await response.json()) as ApiEnvelope<T>;
   return envelope.data;

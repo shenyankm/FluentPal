@@ -1,21 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { Gauge, Mic, PauseCircle, Send, Timer } from "lucide-react";
+import { AlertCircle, Gauge, Mic, PauseCircle, Send, Timer } from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { MetricCard } from "@/components/metric-card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { useI18n } from "@/i18n";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { apiFetch } from "@/lib/api";
+
+const ASSESS_ERROR_KEYS: Record<string, TranslationKey> = {
+  audio_asset_not_found: "pronunciation.error.audioNotFound",
+  audio_asset_session_mismatch: "pronunciation.error.audioMismatch",
+};
+
+function assessErrorKey(error: unknown): TranslationKey {
+  if (error instanceof Error && error.message in ASSESS_ERROR_KEYS) {
+    return ASSESS_ERROR_KEYS[error.message];
+  }
+  return "pronunciation.error.generic";
+}
 
 export default function PronunciationPage() {
   const { t } = useI18n();
   const [text, setText] = useState("I am working on improving my spoken English.");
   const [score, setScore] = useState<Record<string, number | string> | null>(null);
+  const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
+  const [assessing, setAssessing] = useState(false);
 
   function formatRatio(value: number | string | undefined): string {
     const ratio = Number(value);
@@ -26,12 +41,22 @@ export default function PronunciationPage() {
   }
 
   async function assess() {
-    setScore(
-      await apiFetch("/api/v1/pronunciation/assess", {
-        method: "POST",
-        body: JSON.stringify({ text, reference_text: text, duration_sec: 5, pause_sec: 0.5 }),
-      }),
-    );
+    setErrorKey(null);
+    setAssessing(true);
+    try {
+      const result = await apiFetch<Record<string, number | string>>(
+        "/api/v1/pronunciation/assess",
+        {
+          method: "POST",
+          body: JSON.stringify({ text, reference_text: text, duration_sec: 5, pause_sec: 0.5 }),
+        },
+      );
+      setScore(result);
+    } catch (error) {
+      setErrorKey(assessErrorKey(error));
+    } finally {
+      setAssessing(false);
+    }
   }
 
   return (
@@ -54,10 +79,17 @@ export default function PronunciationPage() {
                 onChange={(event) => setText(event.target.value)}
               />
             </Field>
-            <Button onClick={() => void assess()}>
+            <Button disabled={assessing} onClick={() => void assess()}>
               <Send data-icon="inline-start" />
               {t("pronunciation.assess")}
             </Button>
+            {errorKey ? (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertTitle>{t("pronunciation.error.title")}</AlertTitle>
+                <AlertDescription>{t(errorKey)}</AlertDescription>
+              </Alert>
+            ) : null}
           </FieldGroup>
         </CardContent>
       </Card>
