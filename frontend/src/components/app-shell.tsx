@@ -9,7 +9,6 @@ import {
   Bell,
   BookOpen,
   ClipboardList,
-  Flame,
   History,
   LayoutDashboard,
   Mic,
@@ -25,7 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Particles } from "@/components/ui/particles";
-import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -71,12 +69,27 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function initialsFor(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return "?";
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
   const { t } = useI18n();
-  const { user } = useCurrentUser();
+  const { user, loading: userLoading } = useCurrentUser();
   const items = visibleNavItems(user?.role ?? null);
+
+  const displayName = user?.display_name ?? (userLoading ? "" : t("appShell.user.guest"));
+  const displayEmail = user?.email ?? (userLoading ? "" : t("appShell.user.guestEmail"));
+  const initials = user ? initialsFor(user.display_name) : userLoading ? "" : "?";
 
   return (
     <SidebarProvider
@@ -105,16 +118,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
               <Activity className="text-cyan-200" />
             </div>
-            <div className="mt-4 flex items-center gap-4">
-              <div className="grid size-20 place-items-center rounded-full border-4 border-cyan-300/70 text-3xl font-semibold text-cyan-200 shadow-[0_0_28px_rgba(34,211,238,0.35)]">
-                78
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-sidebar-foreground/65">{t("appShell.cefr")}</span>
-                <span className="text-2xl font-semibold text-cyan-200">B1</span>
-              </div>
-            </div>
-            <Progress value={62} className="mt-4" />
+            <p className="mt-4 text-xs leading-5 text-sidebar-foreground/65">
+              {t("appShell.confidenceEmpty")}
+            </p>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -143,32 +149,29 @@ export function AppShell({ children }: { children: ReactNode }) {
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter className="gap-3 p-4">
-          <div className="hidden rounded-lg border border-sidebar-border bg-sidebar-accent/50 p-3 group-data-[collapsible=icon]:hidden md:block">
-            <div className="flex items-center gap-2 text-cyan-100">
-              <Flame />
-              <span className="text-lg font-semibold">12</span>
-              <span className="text-xs text-sidebar-foreground/65">
-                {t("appShell.dayStreak", { count: 12 })}
-              </span>
-            </div>
-            <div className="mt-3 flex items-end gap-2">
-              {[42, 68, 56, 62, 58, 74, 86].map((height, index) => (
-                <span
-                  key={index}
-                  className="w-full rounded-sm bg-cyan-300/75"
-                  style={{ height: `${height / 4}px` }}
-                />
-              ))}
-            </div>
-          </div>
           <Separator className="bg-sidebar-border" />
           <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-            <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold">
-              AL
-            </span>
+            {userLoading ? (
+              <span
+                className="size-9 shrink-0 animate-pulse rounded-full bg-sidebar-accent"
+                aria-hidden="true"
+              />
+            ) : (
+              <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold">
+                {initials}
+              </span>
+            )}
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <p className="truncate text-sm font-medium">Alex Lee</p>
-              <p className="truncate text-xs text-sidebar-foreground/60">alex.lee@fluentpal.ai</p>
+              {userLoading ? (
+                <p className="truncate text-sm font-medium text-sidebar-foreground/60">
+                  {t("appShell.user.loading")}
+                </p>
+              ) : (
+                <>
+                  <p className="truncate text-sm font-medium">{displayName}</p>
+                  <p className="truncate text-xs text-sidebar-foreground/60">{displayEmail}</p>
+                </>
+              )}
             </div>
           </div>
         </SidebarFooter>
@@ -187,10 +190,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Input className="h-9 bg-card pl-8" placeholder={t("appShell.searchPlaceholder")} />
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <Badge variant="secondary" className="hidden md:inline-flex">
-              <Flame data-icon="inline-start" />
-              {t("appShell.dayStreak", { count: 12 })}
-            </Badge>
             <LanguageSwitcher compact />
             <Button variant="ghost" size="icon" aria-label={t("common.notifications")}>
               <Bell />
