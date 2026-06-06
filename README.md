@@ -115,10 +115,11 @@ Current V1 dependencies:
 - Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
 - Backend tooling: pytest, ruff, black, mypy.
 - Infrastructure: PostgreSQL, Redis, Docker Compose.
-- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos.
+- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos. Realtime spoken practice uses a backend-owned, long-lived Qwen-Omni realtime relay over the existing `websockets` client; no new third-party dependency was introduced.
+- Realtime browser audio: continuous microphone capture uses the native browser AudioWorklet API (`frontend/public/worklets/pcm-capture-worklet.js`) and a native Web Audio playback queue; both are platform APIs and add no new package dependency.
 - Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
 
-Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, WebSocket practice gateway, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, WebSocket practice gateway, the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, reconnect/barge-in handling, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
 
 ## Contribution Rules
 

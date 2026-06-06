@@ -4,7 +4,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.ai.bailian import BailianClient
-from backend.app.ai.realtime import BailianRealtimeClient
+from backend.app.ai.realtime import BailianRealtimeClient, RealtimeSession
 from backend.app.api.v1.common import add_audit, ensure_session_owner, next_turn_index
 from backend.app.api.v1.practice import ensure_report
 from backend.app.core.config import get_settings
@@ -31,66 +31,113 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
                 await websocket.close(code=4401)
                 return
             session = await ensure_session_owner(db, session_id, user)
+            # Reconnecting to an already-active session must not create a
+            # duplicate start record; only the first connection records the start.
+            resumed = session.status == "active"
             session.status = "active"
             session.started_at = session.started_at or utcnow()
-            add_audit(db, user, "practice.session.websocket_start", "practice_session", session.id)
+            if not resumed:
+                add_audit(db, user, "practice.session.websocket_start", "practice_session", session.id)
             await db.commit()
-            await websocket.send_json({"type": "session.ready", "payload": {"session_id": session.id}})
-            while True:
-                event = await websocket.receive_json()
-                event_type = event.get("type")
-                payload = event.get("payload", {})
-                if event_type == "audio.append":
-                    text = str(payload.get("text") or "I want improve my English for interviews.")
-                    ai_text = "Good. Now add one specific result so your answer sounds stronger."
-                    realtime_events: list[dict[str, Any]] = []
-                    audio_payload = payload.get("audio")
-                    if isinstance(audio_payload, str) and audio_payload:
-                        try:
-                            realtime_events = await BailianRealtimeClient().single_turn(audio_payload)
-                            transcript_delta = [str(item.get("delta", "")) for item in realtime_events if item.get("type") == "response.audio_transcript.delta"]
-                            if transcript_delta:
-                                ai_text = "".join(transcript_delta)
-                        except Exception:
-                            realtime_events = []
-                    user_turn = ConversationTurn(
-                        session_id=session.id,
-                        turn_index=await next_turn_index(db, session.id),
-                        speaker="user",
-                        text=text,
-                        metadata_json={"source": "websocket", "audio_chunk": bool(payload.get("audio"))},
-                    )
-                    db.add(user_turn)
-                    await db.flush()
-                    db.add(TranscriptSegment(session_id=session.id, turn_id=user_turn.id, speaker="user", text=text, confidence=0.86))
-                    correction = await create_correction(db, user, session, user_turn)
-                    ai_turn = ConversationTurn(session_id=session.id, turn_index=await next_turn_index(db, session.id), speaker="ai", text=ai_text)
-                    db.add(ai_turn)
-                    db.add(TranscriptSegment(session_id=session.id, turn_id=ai_turn.id, speaker="ai", text=ai_text, confidence=1.0))
-                    await db.commit()
-                    await websocket.send_json({"type": "input.transcript.delta", "payload": {"text": text}})
-                    await websocket.send_json({"type": "ai.text.delta", "payload": {"text": ai_text}})
-                    for item in realtime_events:
-                        if item.get("type") == "response.audio.delta":
-                            await websocket.send_json({"type": "ai.audio.delta", "payload": {"audio": item.get("delta", "")}})
-                    await websocket.send_json({"type": "correction.card", "payload": CorrectionOut.model_validate(correction).model_dump(mode="json")})
-                elif event_type == "barge_in":
-                    add_audit(db, user, "practice.session.barge_in", "practice_session", session.id)
-                    await db.commit()
-                    await websocket.send_json({"type": "ai.interrupted", "payload": {"ok": True}})
-                elif event_type == "end":
-                    session.status = "ended"
-                    session.ended_at = utcnow()
-                    report = await ensure_report(db, session, user)
-                    add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
-                    await db.commit()
-                    await websocket.send_json({"type": "session.ended", "payload": ReportOut.model_validate(report).model_dump(mode="json")})
-                    await websocket.close()
-                    return
-                else:
-                    await websocket.send_json({"type": "pong", "payload": {"received": event_type}})
+            await websocket.send_json(
+                {
+                    "type": "session.ready",
+                    "payload": {"session_id": session.id, "resumed": resumed, "fallback": not BailianRealtimeClient().credentials_available},
+                }
+            )
+            await _serve_session(websocket, db, user, session)
         except WebSocketDisconnect:
             return
+
+
+async def _serve_session(websocket: WebSocket, db: AsyncSession, user: User, session: PracticeSession) -> None:
+    realtime = BailianRealtimeClient()
+    provider: RealtimeSession | None = None
+    try:
+        while True:
+            event = await websocket.receive_json()
+            event_type = event.get("type")
+            payload = event.get("payload", {})
+            if event_type == "audio.append":
+                if provider is None:
+                    provider = await realtime.open_session()
+                await _handle_turn(websocket, db, user, session, provider, payload)
+            elif event_type == "barge_in":
+                if provider is not None:
+                    await provider.cancel_response()
+                add_audit(db, user, "practice.session.barge_in", "practice_session", session.id)
+                await db.commit()
+                await websocket.send_json({"type": "ai.interrupted", "payload": {"ok": True}})
+            elif event_type == "end":
+                session.status = "ended"
+                session.ended_at = utcnow()
+                report = await ensure_report(db, session, user)
+                add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
+                await db.commit()
+                await websocket.send_json({"type": "session.ended", "payload": ReportOut.model_validate(report).model_dump(mode="json")})
+                await websocket.close()
+                return
+            else:
+                await websocket.send_json({"type": "pong", "payload": {"received": event_type}})
+    finally:
+        if provider is not None:
+            await provider.close()
+
+
+async def _handle_turn(websocket: WebSocket, db: AsyncSession, user: User, session: PracticeSession, provider: RealtimeSession, payload: dict[str, Any]) -> None:
+    text = str(payload.get("text") or "I want improve my English for interviews.")
+    ai_text = "Good. Now add one specific result so your answer sounds stronger."
+    audio_deltas: list[str] = []
+    audio_payload = payload.get("audio")
+
+    if isinstance(audio_payload, str) and audio_payload:
+        try:
+            await provider.append_audio(audio_payload)
+            await provider.commit_audio()
+            await provider.create_response()
+            transcript_parts: list[str] = []
+            text_parts: list[str] = []
+            async for item in provider.events(timeout=30):
+                item_type = item.get("type")
+                if item_type == "response.audio_transcript.delta":
+                    transcript_parts.append(str(item.get("delta", "")))
+                elif item_type == "response.text.delta":
+                    text_parts.append(str(item.get("delta", "")))
+                elif item_type == "response.audio.delta":
+                    audio_deltas.append(str(item.get("delta", "")))
+            if text_parts:
+                ai_text = "".join(text_parts)
+            elif transcript_parts:
+                ai_text = "".join(transcript_parts)
+        except Exception:
+            audio_deltas = []
+
+    user_turn = ConversationTurn(
+        session_id=session.id,
+        turn_index=await next_turn_index(db, session.id),
+        speaker="user",
+        text=text,
+        metadata_json={"source": "websocket", "audio_chunk": bool(audio_payload)},
+    )
+    db.add(user_turn)
+    await db.flush()
+    db.add(TranscriptSegment(session_id=session.id, turn_id=user_turn.id, speaker="user", text=text, confidence=0.86))
+    correction = await create_correction(db, user, session, user_turn)
+    ai_turn = ConversationTurn(session_id=session.id, turn_index=await next_turn_index(db, session.id), speaker="ai", text=ai_text)
+    db.add(ai_turn)
+    db.add(TranscriptSegment(session_id=session.id, turn_id=ai_turn.id, speaker="ai", text=ai_text, confidence=1.0))
+    await db.commit()
+
+    await websocket.send_json({"type": "input.transcript.delta", "payload": {"text": text}})
+    await websocket.send_json({"type": "ai.text.delta", "payload": {"text": ai_text}})
+    emitted_audio = False
+    for delta in audio_deltas:
+        if delta:
+            await websocket.send_json({"type": "ai.audio.delta", "payload": {"audio": delta}})
+            emitted_audio = True
+    if emitted_audio:
+        await websocket.send_json({"type": "ai.audio.done", "payload": {"ok": True}})
+    await websocket.send_json({"type": "correction.card", "payload": CorrectionOut.model_validate(correction).model_dump(mode="json")})
 
 
 async def create_correction(db: AsyncSession, user: User, session: PracticeSession, turn: ConversationTurn) -> Correction:
