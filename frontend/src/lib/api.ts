@@ -40,6 +40,30 @@ async function readErrorMessage(response: Response): Promise<string> {
   return body;
 }
 
+const LOGIN_PATH = "/auth/login";
+
+// Auth endpoints handle their own 401s inline (e.g. wrong password on the
+// login form), so they are excluded from the global session-expiry redirect.
+const AUTH_ENDPOINTS = new Set(["/api/v1/auth/login", "/api/v1/auth/register"]);
+
+function isAuthEndpoint(path: string): boolean {
+  return AUTH_ENDPOINTS.has(path.split("?")[0]);
+}
+
+// When an authenticated request returns 401 the stored session is no longer
+// valid. Clear it and bounce the user to the login page so protected pages
+// stop rendering stale content. Guarded so it is a no-op during SSR and so it
+// never loops while already on an /auth/* route.
+function handleUnauthenticated(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  clearToken();
+  if (!window.location.pathname.startsWith("/auth/")) {
+    window.location.assign(LOGIN_PATH);
+  }
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
@@ -52,6 +76,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     },
   });
   if (!response.ok) {
+    if (response.status === 401 && !isAuthEndpoint(path)) {
+      handleUnauthenticated();
+    }
     throw new Error(await readErrorMessage(response));
   }
   const envelope = (await response.json()) as ApiEnvelope<T>;
