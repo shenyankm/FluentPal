@@ -39,6 +39,10 @@ async def get_current_user(
         payload = decode_access_token(token)
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid_token") from exc
+    # REST endpoints only accept session-scoped tokens. Realtime-scoped tokens are
+    # minted for the WebSocket handshake and must never grant REST API access.
+    if payload.get("scope") != "session":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid_token_scope")
     user = await db.get(User, payload.get("sub"))
     if user is None or user.status != "active":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="user_not_found")

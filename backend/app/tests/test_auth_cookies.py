@@ -108,6 +108,31 @@ def test_expired_access_token_is_rejected() -> None:
         assert client.get("/api/v1/me").status_code == 401
 
 
+def test_session_token_authorizes_rest_endpoint() -> None:
+    with make_client() as client:
+        login = client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
+        session_token = login.json()["data"]["access_token"]
+        # Clear cookies so only the bearer session token is exercised.
+        client.cookies.clear()
+        me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {session_token}"})
+        assert me.status_code == 200, me.text
+        assert me.json()["data"]["email"] == DEMO_EMAIL
+
+
+def test_realtime_token_is_rejected_by_rest_endpoint() -> None:
+    with make_client() as client:
+        login = client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
+        user_id = login.json()["data"]["user"]["id"]
+        realtime_token = create_realtime_token(user_id, "user")
+        # Clear cookies so only the realtime bearer token is exercised.
+        client.cookies.clear()
+        me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {realtime_token}"})
+        assert me.status_code == 401, me.text
+        # The realtime token must also fail when smuggled in via the session cookie.
+        client.cookies.set(ACCESS_COOKIE, realtime_token)
+        assert client.get("/api/v1/me").status_code == 401
+
+
 def test_websocket_authenticates_with_session_cookie() -> None:
     with make_client() as client:
         client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
