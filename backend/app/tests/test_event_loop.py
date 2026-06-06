@@ -36,3 +36,16 @@ def test_uvicorn_shim_removes_repo_root_from_delegate_path() -> None:
     paths = _external_sys_path(repo_root)
 
     assert sys.path[0] not in paths
+
+
+def test_entrypoints_reuse_single_shared_policy_helper() -> None:
+    import backend.app.core.event_loop as event_loop_module
+    import backend.app.db.session as session_module
+    import backend.app.main as main_module
+
+    # Both startup surfaces (the ``uvicorn backend.app.main:app`` entry point and
+    # the DB session import path) must bind the one shared helper, so there is a
+    # single Windows event-loop policy implementation rather than an inline copy.
+    shared_helper = event_loop_module.configure_windows_event_loop_policy
+    assert main_module.configure_windows_event_loop_policy is shared_helper
+    assert session_module.configure_windows_event_loop_policy is shared_helper

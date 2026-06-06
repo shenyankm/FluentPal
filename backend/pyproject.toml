@@ -36,3 +36,4 @@ check_untyped_defs = true
 addopts = "-q"
 testpaths = ["backend/app/tests"]
 pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"

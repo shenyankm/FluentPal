@@ -29,7 +29,7 @@
 | Redis | `7-alpine` | 标准本地限流/缓存服务版本。 |
 | Docker Compose | Docker Compose v2 | 用于启动本地 PostgreSQL、Redis、后端和前端服务。 |
 
-后端配置在没有 `DATABASE_URL` 时会回退到本地 SQLite 文件，主要用于轻量开发和测试兜底。正式的本地联调、CI 和演示环境应使用 PostgreSQL 16。
+后端配置在没有 `DATABASE_URL` 时默认连接本地 PostgreSQL：`postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal`。测试默认使用独立的 `fluentpal_test` PostgreSQL 数据库。仓库不再依赖根目录 SQLite `.db` 文件作为开发或测试兜底。
 
 ## Project Layout
 
@@ -165,6 +165,12 @@ docker compose -f infra/docker-compose.yml up postgres redis
 | PostgreSQL | `5432` | 数据库名 `fluentpal`，用户名 `fluentpal`。 |
 | Redis | `6379` | 默认使用 DB `0`。 |
 
+Compose 首次初始化 PostgreSQL volume 时也会创建 pytest 使用的 `fluentpal_test` 数据库。如果复用旧 volume 且该测试库不存在，执行一次：
+
+```bash
+docker compose -f infra/docker-compose.yml exec postgres createdb -U fluentpal fluentpal_test
+```
+
 如果本地端口已被占用，需要先停止冲突服务，或在 Docker Compose 和 `.env` 中同时调整端口与连接串。
 
 ## Run The Backend
@@ -269,6 +275,8 @@ mypy backend --config-file backend/pyproject.toml
 python -m pytest backend/app/tests
 ```
 
+后端 pytest 默认连接 `postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal_test`。测试启动时会拒绝重置非 `_test` 结尾的数据库，并在测试库内重置 schema 后运行 Alembic 迁移。要使用其他本地 PostgreSQL 测试库，先设置 `DATABASE_URL` 指向该库。
+
 局部验证可以使用根目录脚本：
 
 ```bash
@@ -298,7 +306,7 @@ GitHub Actions 使用与本地一致的版本约束：
 - 前端 job 通过 `.nvmrc` 设置 Node.js，并使用 `pnpm-lock.yaml` 安装依赖。
 - 前端 CI 拆分为 format、lint、typecheck、test、build matrix checks；format 使用 Prettier 校验前端格式，不改变业务代码。
 - 后端静态 CI 拆分为 lint、format、typecheck matrix checks；这些检查不启动数据库服务。
-- 后端 runtime CI 使用 `postgres:16-alpine`，顺序执行 Alembic 迁移和 pytest，避免为强相关运行时检查重复启动数据库。
+- 后端 runtime CI 使用 `postgres:16-alpine`，pytest 在 `fluentpal_test` 测试库内重置 schema 并执行 Alembic 迁移。
 
 本地提交前应至少运行与改动范围匹配的检查。涉及跨端、数据库、鉴权、CI 或依赖变更时，运行完整 `pnpm test`。
 

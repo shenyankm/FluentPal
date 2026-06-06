@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 1440
 
-    database_url: str = "sqlite:///./fluentpal.db"
+    database_url: str = "postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal"
     # Local/dev bootstrap: apply Alembic migrations on startup so the app is
     # runnable without a separate command. Set to false in production, where the
     # schema must be migrated explicitly via ``alembic upgrade head``.
