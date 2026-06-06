@@ -145,3 +145,43 @@ def test_assess_audio_asset_uses_fallback_without_provider() -> None:
         report = client.patch(f"/api/v1/practice/sessions/{session['id']}/end", headers=headers)
         assert report.status_code == 200, report.text
         assert "pronunciation" in report.json()["data"]["dimension_scores"]
+
+
+def test_assess_rejects_audio_asset_from_other_session() -> None:
+    with make_client() as client:
+        headers = auth_headers(client)
+        scenarios = client.get("/api/v1/scenarios").json()["data"]
+        session_payload = {
+            "scenario_id": scenarios[0]["id"],
+            "level": "B1",
+            "duration_sec": 600,
+            "correction_mode": "after_turn",
+            "coach_voice": "default_female",
+            "ai_role": "coach",
+            "user_role": "learner",
+            "learning_goals": ["fluency"],
+        }
+        session_a = client.post("/api/v1/practice/sessions", headers=headers, json=session_payload).json()["data"]["session"]
+        session_b = client.post("/api/v1/practice/sessions", headers=headers, json=session_payload).json()["data"]["session"]
+
+        # Audio asset belongs to session A, both owned by the same user.
+        audio = client.post(
+            f"/api/v1/practice/sessions/{session_a['id']}/audio-assets",
+            headers=headers,
+            files={"file": ("turn.webm", b"fake-audio-bytes", "audio/webm")},
+            data={"duration_sec": "2.5"},
+        ).json()["data"]
+
+        # Attaching session A's asset to session B's assessment must be rejected.
+        response = client.post(
+            "/api/v1/pronunciation/assess",
+            headers=headers,
+            json={
+                "text": "I am working on improving my spoken English.",
+                "reference_text": "I am working on improving my spoken English.",
+                "session_id": session_b["id"],
+                "audio_asset_id": audio["id"],
+            },
+        )
+        assert response.status_code == 400, response.text
+        assert response.json()["detail"] == "audio_asset_session_mismatch"

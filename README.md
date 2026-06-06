@@ -115,7 +115,7 @@ Current V1 dependencies:
 - Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
 - Backend tooling: pytest, ruff, black, mypy.
 - Infrastructure: PostgreSQL, Redis, Docker Compose.
-- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos.
+- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos. The pronunciation assessment endpoint (`POST /api/v1/pronunciation/assess`) sends an owned recording (`audio_asset_id`) to the Bailian speech model and persists the provider score; when no key is configured it falls back to the deterministic text heuristic. A submitted `audio_asset_id` must belong to the submitted `session_id`, otherwise the request is rejected with HTTP 400.
 - Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
 
 Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, WebSocket practice gateway, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.

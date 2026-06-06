@@ -119,6 +119,13 @@ async def pronunciation_assess(payload: PronunciationIn, current_user: Annotated
     asset: AudioAsset | None = None
     if payload.audio_asset_id:
         asset = await ensure_audio_owner(db, payload.audio_asset_id, current_user)
+        # When a session is also submitted, the asset must belong to that same
+        # session. Otherwise an owned asset from session A could be attached to
+        # session B's assessment and pollute B's pronunciation/report dimensions.
+        # When no session is submitted, we keep the asset's own session linkage
+        # (if any) untouched and allow the assessment.
+        if payload.session_id and asset.session_id != payload.session_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="audio_asset_session_mismatch")
 
     source = "text"
     provider: str | None = None
