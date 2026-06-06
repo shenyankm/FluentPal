@@ -1,6 +1,11 @@
 import type { Locale } from "@/i18n/config";
 
 export const enMessages = {
+  "admin.access.checkingDescription": "Checking the current account before loading admin tools.",
+  "admin.access.checkingTitle": "Checking admin access",
+  "admin.access.forbiddenDescription": "This workspace is only available to administrator accounts.",
+  "admin.access.forbiddenDetail": "Use an admin account or return to the learner workspace.",
+  "admin.access.forbiddenTitle": "Admin access required",
   "admin.analytics.description": "Monitor users, sessions, corrections, reports, completion, and review activity.",
   "admin.analytics.title": "Analytics",
   "admin.links.analytics": "Analytics",
@@ -335,6 +340,11 @@ export const enMessages = {
 export type TranslationKey = keyof typeof enMessages;
 
 export const zhMessages: Record<TranslationKey, string> = {
+  "admin.access.checkingDescription": "正在检查当前账号，然后再加载管理工具。",
+  "admin.access.checkingTitle": "正在检查管理权限",
+  "admin.access.forbiddenDescription": "此工作区仅对管理员账号开放。",
+  "admin.access.forbiddenDetail": "请使用管理员账号，或返回学习者工作区。",
+  "admin.access.forbiddenTitle": "需要管理员权限",
   "admin.analytics.description": "监控用户、练习、纠错、报告、完成率和复习活动。",
   "admin.analytics.title": "分析",
   "admin.links.analytics": "分析",
