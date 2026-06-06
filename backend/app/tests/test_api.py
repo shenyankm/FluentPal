@@ -247,7 +247,10 @@ def test_admin_crud_openapi_and_websocket_flow() -> None:
 
         with client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws:
             assert ws.receive_json()["type"] == "session.ready"
+            # audio.append only buffers the draft; audio.commit ends the utterance
+            # and materializes the single turn that emits the deltas below.
             ws.send_json({"type": "audio.append", "payload": {"text": "I want improve my support English."}})
+            ws.send_json({"type": "audio.commit", "payload": {"text": "I want improve my support English."}})
             event_types = [ws.receive_json()["type"], ws.receive_json()["type"], ws.receive_json()["type"]]
             assert "input.transcript.delta" in event_types
             assert "ai.text.delta" in event_types
