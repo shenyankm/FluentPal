@@ -26,6 +26,7 @@ from importlib import import_module
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.ai.bailian import BailianClient
@@ -56,16 +57,17 @@ def _redis_client(settings: Settings) -> Any:
     return redis.from_url(settings.redis_url, socket_connect_timeout=0.2, socket_timeout=0.2)
 
 
-async def ensure_pending_report(db: AsyncSession, session: PracticeSession, user_id: str) -> SessionReport:
+async def ensure_pending_report(db: AsyncSession, session: PracticeSession, user_id: str) -> tuple[SessionReport, bool]:
     """Return the report row for a session, creating a pending one if missing.
 
-    This is idempotent: ending the same session twice reuses the existing row
-    rather than creating a duplicate.
+    Returns ``(report, created)`` where ``created`` is ``True`` only when a new
+    pending row was inserted. This is idempotent: ending the same session twice
+    reuses the existing row rather than creating a duplicate.
     """
 
     existing = (await db.execute(select(SessionReport).where(SessionReport.session_id == session.id))).scalars().first()
     if existing is not None:
-        return existing
+        return existing, False
     report = SessionReport(
         user_id=user_id,
         session_id=session.id,
@@ -78,7 +80,7 @@ async def ensure_pending_report(db: AsyncSession, session: PracticeSession, user
     )
     db.add(report)
     await db.flush()
-    return report
+    return report, True
 
 
 async def queue_report(db: AsyncSession, session: PracticeSession, user_id: str) -> SessionReport:
@@ -87,14 +89,35 @@ async def queue_report(db: AsyncSession, session: PracticeSession, user_id: str)
     Returns the pending (or already existing) report row immediately so the
     session-end path stays fast. When no worker is configured the job runs
     locally as a fallback before the session is considered fully analysed.
+
+    The caller's transaction (including the pending report row) is committed
+    *before* the job becomes poppable so a worker on another connection always
+    sees the row. Otherwise a fast worker could pop the job, fail to find the
+    row, and insert a duplicate that races the unique ``session_id`` constraint.
     """
 
     settings = get_settings()
-    report = await ensure_pending_report(db, session, user_id)
-    if report.status == STATUS_READY:
-        return report
+    report, created = await ensure_pending_report(db, session, user_id)
+    status_before_commit = report.status
 
     session_id = session.id
+
+    # Commit the pending row (plus any caller-side changes such as the ended
+    # session and audit entries) so it is durable and visible to other
+    # connections before we enqueue or run the job.
+    await db.commit()
+    await db.refresh(report)
+
+    # Decide whether to (re-)enqueue. Only a freshly created row or a previously
+    # failed report needs a job:
+    #   * ready    -> already analysed, nothing to do.
+    #   * pending  -> a job is already queued (or running) from an earlier end
+    #                 call; re-enqueueing would make the worker redo the same
+    #                 analysis on every retried request, so skip it.
+    #   * failed   -> retry by enqueueing again.
+    should_enqueue = created or status_before_commit == STATUS_FAILED
+    if not should_enqueue:
+        return report
 
     if _redis_enabled(settings):
         try:
@@ -105,10 +128,9 @@ async def queue_report(db: AsyncSession, session: PracticeSession, user_id: str)
             # Fall through to local execution when the queue is unreachable.
             pass
 
-    # Local fallback: run the analysis synchronously in-process. We commit the
-    # caller's session first so the worker reads a consistent snapshot and then
+    # Local fallback: run the analysis synchronously in-process. The pending row
+    # is already committed above, so the worker reads a consistent snapshot and
     # operates on its own session, mirroring the out-of-process worker.
-    await db.commit()
     await run_report_job(session_id)
     await db.refresh(report)
     return report
@@ -148,22 +170,61 @@ def _analysis_messages(analysis: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
+async def _load_or_create_report(db: AsyncSession, session: PracticeSession) -> SessionReport:
+    """Return the report row, creating it if missing without racing the unique
+    ``session_id`` constraint.
+
+    The worker may pop a job whose pending row is missing (e.g. a stale enqueue
+    or an aborted transaction). Creating it naively risks two workers inserting
+    concurrently and violating the unique ``session_id`` constraint, so on an
+    :class:`IntegrityError` we roll back and re-read the row another writer just
+    committed instead of inserting a duplicate.
+    """
+
+    report = (await db.execute(select(SessionReport).where(SessionReport.session_id == session.id))).scalars().first()
+    if report is not None:
+        return report
+    report, _ = await ensure_pending_report(db, session, session.user_id)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        report = (await db.execute(select(SessionReport).where(SessionReport.session_id == session.id))).scalars().first()
+        if report is None:  # pragma: no cover - defensive: row must exist after a conflict
+            raise
+    await db.refresh(report)
+    return report
+
+
 async def run_report_job(session_id: str) -> SessionReport | None:
     """Run the analysis job for a session and update its report row.
 
     Idempotent and safe to retry: it loads the report keyed by ``session_id``,
     increments the attempt counter, and writes ``ready`` on success or
     ``failed`` on error without creating a duplicate report.
+
+    Retries are capped by ``report_job_max_attempts``: once the attempt counter
+    reaches the cap the report is left permanently ``failed`` and the job does
+    no further work, so a poison job cannot be retried forever.
     """
 
+    settings = get_settings()
     async with AsyncSessionLocal() as db:
         session = await db.get(PracticeSession, session_id)
         if session is None:
             return None
-        report = (await db.execute(select(SessionReport).where(SessionReport.session_id == session_id))).scalars().first()
-        if report is None:
-            report = await ensure_pending_report(db, session, session.user_id)
+        report = await _load_or_create_report(db, session)
         if report.status == STATUS_READY:
+            return report
+
+        # Stop retrying once the cap is reached: leave the report failed.
+        if report.attempts >= settings.report_job_max_attempts:
+            if report.status != STATUS_FAILED:
+                report.status = STATUS_FAILED
+                if not report.error:
+                    report.error = "max_attempts_exceeded"
+                await db.commit()
+                await db.refresh(report)
             return report
 
         # Persist the attempt bump before risky work so a failure mid-flight is

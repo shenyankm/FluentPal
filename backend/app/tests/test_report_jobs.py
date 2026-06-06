@@ -113,9 +113,120 @@ def test_failed_job_is_recorded_and_retry_is_idempotent(monkeypatch: Any) -> Non
         assert count == 1
 
 
+def test_pending_row_is_committed_before_enqueue(monkeypatch: Any) -> None:
+    """The pending report must be visible to other connections before rpush.
+
+    A fast worker pops the job and reads the row on its own connection. If
+    ``queue_report`` enqueues before committing, that read returns nothing and
+    the worker would create a duplicate. We assert visibility by having a fake
+    ``rpush`` query the row from a *separate* AsyncSession.
+    """
+    visible_at_enqueue: list[bool] = []
+
+    class AssertingRedis:
+        def rpush(self, name: str, value: str) -> int:
+            # rpush runs inside the request's running event loop, so we read
+            # the row from a brand-new *synchronous* connection to prove the
+            # pending row is already committed and visible to other connections.
+            visible_at_enqueue.append(_report_exists_sync(value))
+            return 1
+
+    monkeypatch.setattr(report_jobs, "_redis_enabled", lambda settings: True)
+    monkeypatch.setattr(report_jobs, "_redis_client", lambda settings: AssertingRedis())
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        response = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.json()["data"]["status"] == "pending"
+
+    assert visible_at_enqueue == [True], "pending report row was not committed before rpush"
+
+
+def test_repeated_end_does_not_reenqueue(monkeypatch: Any) -> None:
+    """Re-ending an already-pending session must not enqueue another job."""
+    pushed: list[str] = []
+
+    class CountingRedis:
+        def rpush(self, name: str, value: str) -> int:
+            pushed.append(value)
+            return len(pushed)
+
+    monkeypatch.setattr(report_jobs, "_redis_enabled", lambda settings: True)
+    monkeypatch.setattr(report_jobs, "_redis_client", lambda settings: CountingRedis())
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        for _ in range(3):
+            response = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+            assert response.status_code == 200, response.text
+            assert response.json()["data"]["status"] == "pending"
+
+    assert pushed == [session_id], "repeated end must enqueue the job exactly once"
+
+
+def test_failed_job_stops_after_max_attempts(monkeypatch: Any) -> None:
+    """A persistently failing job is retried up to the cap, then stays failed."""
+    monkeypatch.setattr(report_jobs, "_redis_enabled", lambda settings: True)
+    monkeypatch.setattr(report_jobs, "_redis_client", lambda settings: _NoOpRedis())
+
+    settings = report_jobs.get_settings()
+    cap = settings.report_job_max_attempts
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        end = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+        assert end.json()["data"]["status"] == "pending"
+
+        async def _boom(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            raise RuntimeError("analysis_provider_down")
+
+        monkeypatch.setattr(report_jobs.BailianClient, "chat_json", _boom)
+
+        # Each processing try increments attempts until the cap is reached.
+        for expected in range(1, cap + 1):
+            result = asyncio.run(report_jobs.run_report_job(session_id))
+            assert result is not None
+            assert result.status == "failed"
+            assert result.attempts == expected
+
+        # Further processing is a no-op: attempts stay capped and status failed.
+        capped = asyncio.run(report_jobs.run_report_job(session_id))
+        assert capped is not None
+        assert capped.status == "failed"
+        assert capped.attempts == cap
+
+        # The report endpoint still reports the terminal failed state.
+        report = client.get(f"/api/v1/practice/sessions/{session_id}/report", headers=headers)
+        assert report.json()["data"]["status"] == "failed"
+
+        # Exactly one report row exists throughout.
+        assert asyncio.run(_count_reports(session_id)) == 1
+
+
 class _NoOpRedis:
     def rpush(self, name: str, value: str) -> int:
         return 1
+
+
+def _report_exists_sync(session_id: str) -> bool:
+    from backend.app.core.config import get_settings
+    from sqlalchemy import create_engine, text
+
+    url = get_settings().database_url
+    engine = create_engine(url, future=True)
+    try:
+        with engine.connect() as conn:
+            row = conn.execute(
+                text("SELECT 1 FROM session_reports WHERE session_id = :sid"),
+                {"sid": session_id},
+            ).first()
+            return row is not None
+    finally:
+        engine.dispose()
 
 
 async def _count_reports(session_id: str) -> int:
