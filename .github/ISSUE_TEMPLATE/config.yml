@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/shenyankm/FluentPal/security/policy
+    about: Use the security policy for private-reporting options; do not include vulnerability details in public issues.
