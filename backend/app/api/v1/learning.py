@@ -5,12 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.ai.speech import SpeechAssessmentClient
 from backend.app.api.deps import get_current_user
-from backend.app.api.v1.common import add_audit, envelope, scalars_all, serialize_many
-from backend.app.db.models import DailyTask, LearningPath, MistakeItem, PracticeSession, PronunciationAssessment, ReviewTask, User, UserFeedback, VocabularyItem
+from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, scalars_all, serialize_many
+from backend.app.db.models import AudioAsset, DailyTask, LearningPath, MistakeItem, PracticeSession, PronunciationAssessment, ReviewTask, User, UserFeedback, VocabularyItem
 from backend.app.db.session import get_db
-from backend.app.schemas import APIEnvelope, FeedbackIn, PracticeSessionOut, PronunciationIn, VocabularyIn
-from backend.app.services.scoring import assess_pronunciation
+from backend.app.schemas import APIEnvelope, FeedbackIn, PracticeSessionOut, PronunciationAssessmentOut, PronunciationIn, VocabularyIn
+from backend.app.services.pronunciation import fallback_assessment, parse_provider_response
+from backend.app.services.storage import StorageService
 
 router = APIRouter()
 
@@ -111,10 +113,55 @@ async def feedback(payload: FeedbackIn, current_user: Annotated[User, Depends(ge
 
 @router.post("/pronunciation/assess", response_model=APIEnvelope)
 async def pronunciation_assess(payload: PronunciationIn, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
-    metrics = assess_pronunciation(payload.text, reference_text=payload.reference_text, duration_sec=payload.duration_sec, pause_sec=payload.pause_sec)
-    item = PronunciationAssessment(user_id=current_user.id, text=payload.text, reference_text=payload.reference_text, **metrics)
+    if payload.session_id:
+        await ensure_session_owner(db, payload.session_id, current_user)
+
+    asset: AudioAsset | None = None
+    if payload.audio_asset_id:
+        asset = await ensure_audio_owner(db, payload.audio_asset_id, current_user)
+
+    source = "text"
+    provider: str | None = None
+    metrics: dict | None = None
+
+    if asset is not None:
+        client = SpeechAssessmentClient()
+        if client.available:
+            audio = StorageService().read_bytes(object_key=asset.object_key, provider=asset.storage_provider)
+            if audio is not None:
+                response = await client.assess_audio(audio=audio, reference_text=payload.reference_text)
+                if response is not None:
+                    metrics = parse_provider_response(response, text=payload.text, reference_text=payload.reference_text)
+                    source = "provider"
+                    provider = client.settings.aliyun_bailian_speech_model
+
+    if metrics is None:
+        metrics = fallback_assessment(payload.text, reference_text=payload.reference_text, duration_sec=payload.duration_sec, pause_sec=payload.pause_sec)
+        source = "provider_fallback" if asset is not None else "text"
+
+    transcript = str(metrics.pop("transcript", payload.text))
+    item = PronunciationAssessment(
+        user_id=current_user.id,
+        session_id=payload.session_id,
+        audio_asset_id=asset.id if asset is not None else None,
+        source=source,
+        provider=provider,
+        text=transcript or payload.text,
+        reference_text=payload.reference_text,
+        **metrics,
+    )
     db.add(item)
     await db.flush()
-    add_audit(db, current_user, "pronunciation.assess", "pronunciation_assessment", item.id)
+    add_audit(db, current_user, "pronunciation.assess", "pronunciation_assessment", item.id, {"source": source})
     await db.commit()
-    return envelope({"id": item.id, **metrics})
+    await db.refresh(item)
+    return envelope(PronunciationAssessmentOut.model_validate(item).model_dump(mode="json"))
+
+
+@router.get("/pronunciation/assessments", response_model=APIEnvelope)
+async def list_pronunciation_assessments(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
+    items = await scalars_all(
+        db,
+        select(PronunciationAssessment).where(PronunciationAssessment.user_id == current_user.id).order_by(PronunciationAssessment.created_at.desc()),
+    )
+    return envelope(serialize_many(items, PronunciationAssessmentOut))

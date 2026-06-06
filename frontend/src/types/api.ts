@@ -95,3 +95,23 @@ export type AudioAsset = {
   mime_type: string;
   created_at: string;
 };
+
+export type PronunciationAssessment = {
+  id: string;
+  user_id: string;
+  session_id: string | null;
+  audio_asset_id: string | null;
+  source: "provider" | "provider_fallback" | "text";
+  provider: string | null;
+  text: string;
+  reference_text: string | null;
+  speech_rate_wpm: number;
+  pause_ratio: number;
+  filler_count: number;
+  repetition_count: number;
+  completeness: number;
+  intelligibility: number;
+  score: number;
+  feedback: Record<string, string>;
+  created_at: string;
+};
