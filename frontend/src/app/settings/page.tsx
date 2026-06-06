@@ -8,9 +8,23 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
@@ -46,7 +60,10 @@ export default function SettingsPage() {
         <CardContent>
           <FieldGroup>
             <Field orientation="horizontal">
-              <Switch checked={saveAudio} onCheckedChange={(checked) => setSaveAudio(Boolean(checked))} />
+              <Switch
+                checked={saveAudio}
+                onCheckedChange={(checked) => setSaveAudio(Boolean(checked))}
+              />
               <FieldContent>
                 <FieldTitle>{t("settings.saveAudio.title")}</FieldTitle>
                 <FieldDescription>{t("settings.saveAudio.description")}</FieldDescription>
@@ -54,7 +71,10 @@ export default function SettingsPage() {
             </Field>
             <Field>
               <FieldLabel>{t("settings.correctionMode")}</FieldLabel>
-              <Select value={correctionMode} onValueChange={(value) => value && setCorrectionMode(value)}>
+              <Select
+                value={correctionMode}
+                onValueChange={(value) => value && setCorrectionMode(value)}
+              >
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -76,7 +96,11 @@ export default function SettingsPage() {
             </Field>
             <Field>
               <FieldLabel htmlFor="coach-voice">{t("settings.coachVoice")}</FieldLabel>
-              <Input id="coach-voice" value={preferredVoice} onChange={(event) => setPreferredVoice(event.target.value)} />
+              <Input
+                id="coach-voice"
+                value={preferredVoice}
+                onChange={(event) => setPreferredVoice(event.target.value)}
+              />
             </Field>
             <Field>
               <FieldLabel>{t("common.language")}</FieldLabel>

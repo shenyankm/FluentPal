@@ -31,7 +31,11 @@ export function useCurrentUser(): CurrentUserState {
       })
       .catch((err) => {
         if (active) {
-          setState({ user: null, loading: false, error: err instanceof Error ? err.message : "auth_failed" });
+          setState({
+            user: null,
+            loading: false,
+            error: err instanceof Error ? err.message : "auth_failed",
+          });
         }
       });
 

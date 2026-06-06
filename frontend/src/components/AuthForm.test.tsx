@@ -40,7 +40,9 @@ describe("AuthForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith("demo@example.com", "DemoPassword123!"));
+    await waitFor(() =>
+      expect(mockLogin).toHaveBeenCalledWith("demo@example.com", "DemoPassword123!"),
+    );
     expect(pushMock).toHaveBeenCalledWith("/dashboard");
   });
 
@@ -54,7 +56,13 @@ describe("AuthForm", () => {
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "New Learner" } });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    await waitFor(() => expect(mockRegister).toHaveBeenCalledWith("new@example.com", "DemoPassword123!", "New Learner"));
+    await waitFor(() =>
+      expect(mockRegister).toHaveBeenCalledWith(
+        "new@example.com",
+        "DemoPassword123!",
+        "New Learner",
+      ),
+    );
     expect(pushMock).toHaveBeenCalledWith("/onboarding");
   });
 });

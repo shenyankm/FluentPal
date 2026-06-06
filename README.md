@@ -89,8 +89,10 @@ Demo accounts seeded by the backend:
 ## Verification
 
 ```bash
+pnpm --dir frontend format:check
 pnpm --dir frontend typecheck
 pnpm --dir frontend lint
+pnpm --dir frontend test
 pnpm --dir frontend build
 ruff check backend
 black --check backend
@@ -109,7 +111,7 @@ Every PR that adds or uses a third-party library, framework, SDK, or service int
 Current V1 dependencies:
 
 - Frontend runtime: Next.js, React, Tailwind CSS, lucide-react, TanStack Query, Zustand, React Hook Form, Zod, Recharts.
-- Frontend tooling: TypeScript, ESLint, Vitest, Testing Library.
+- Frontend tooling: TypeScript, ESLint, Prettier, Vitest, Testing Library.
 - Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
 - Backend tooling: pytest, ruff, black, mypy.
 - Infrastructure: PostgreSQL, Redis, Docker Compose.

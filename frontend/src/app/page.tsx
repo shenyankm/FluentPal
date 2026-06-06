@@ -21,33 +21,58 @@ export default function HomePage() {
   const { t } = useI18n();
   const features = [
     { icon: Mic, title: t("home.feature.realtime.title"), text: t("home.feature.realtime.text") },
-    { icon: Sparkles, title: t("home.feature.structured.title"), text: t("home.feature.structured.text") },
-    { icon: TrendingUp, title: t("home.feature.learning.title"), text: t("home.feature.learning.text") },
+    {
+      icon: Sparkles,
+      title: t("home.feature.structured.title"),
+      text: t("home.feature.structured.text"),
+    },
+    {
+      icon: TrendingUp,
+      title: t("home.feature.learning.title"),
+      text: t("home.feature.learning.text"),
+    },
   ];
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-background">
-      <Particles className="absolute inset-x-0 top-0 h-[520px] opacity-60 md:opacity-70" quantity={isMobile ? 24 : 64} staticity={70} color="#22d3ee" />
+      <Particles
+        className="absolute inset-x-0 top-0 h-[520px] opacity-60 md:opacity-70"
+        quantity={isMobile ? 24 : 64}
+        staticity={70}
+        color="#22d3ee"
+      />
       <section className="relative mx-auto grid min-h-[86vh] max-w-7xl items-center gap-10 px-6 py-10 lg:grid-cols-[1fr_1.08fr]">
         <div className="flex flex-col items-start gap-7">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-lg bg-sidebar text-cyan-200 shadow-[0_0_32px_rgba(34,211,238,0.35)]">
               <Mic />
             </span>
-            <SparklesText className="text-4xl font-semibold tracking-normal text-foreground" sparklesCount={8}>
+            <SparklesText
+              className="text-4xl font-semibold tracking-normal text-foreground"
+              sparklesCount={8}
+            >
               FluentPal
             </SparklesText>
           </div>
-          <h1 className="max-w-3xl text-5xl font-semibold leading-tight tracking-normal text-foreground md:text-7xl">{t("home.hero.title")}</h1>
+          <h1 className="max-w-3xl text-5xl font-semibold leading-tight tracking-normal text-foreground md:text-7xl">
+            {t("home.hero.title")}
+          </h1>
           <p className="max-w-2xl text-xl leading-8 text-muted-foreground">
             {t("home.hero.description")}
           </p>
           <div className="flex flex-wrap gap-3">
-            <ShimmerButton onClick={() => router.push("/auth/login")} background="linear-gradient(135deg, #0f766e 0%, #102033 100%)" shimmerColor="#67e8f9">
+            <ShimmerButton
+              onClick={() => router.push("/auth/login")}
+              background="linear-gradient(135deg, #0f766e 0%, #102033 100%)"
+              shimmerColor="#67e8f9"
+            >
               {t("home.startDemo")}
               <ArrowRight className="ml-2" />
             </ShimmerButton>
-            <Link href="/scenarios" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "bg-card")}>
+            <Link
+              href="/scenarios"
+              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "bg-card")}
+            >
               {t("home.browseScenarios")}
             </Link>
           </div>

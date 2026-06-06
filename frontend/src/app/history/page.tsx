@@ -8,7 +8,14 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useI18n } from "@/i18n";
 import { history } from "@/lib/api";
 import type { PracticeSession } from "@/types/api";
@@ -18,7 +25,9 @@ export default function HistoryPage() {
   const [items, setItems] = useState<PracticeSession[]>([]);
 
   useEffect(() => {
-    history().then(setItems).catch(() => undefined);
+    history()
+      .then(setItems)
+      .catch(() => undefined);
   }, []);
 
   return (
@@ -48,7 +57,12 @@ export default function HistoryPage() {
                   </TableCell>
                   <TableCell>{new Date(item.created_at).toLocaleString()}</TableCell>
                   <TableCell>
-                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/practice/${item.id}/report`} />}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link href={`/practice/${item.id}/report`} />}
+                    >
                       <ExternalLink data-icon="inline-start" />
                       {t("history.open")}
                     </Button>
@@ -57,7 +71,9 @@ export default function HistoryPage() {
               ))}
             </TableBody>
           </Table>
-          {!items.length ? <p className="mt-4 text-sm text-muted-foreground">{t("history.empty")}</p> : null}
+          {!items.length ? (
+            <p className="mt-4 text-sm text-muted-foreground">{t("history.empty")}</p>
+          ) : null}
         </CardContent>
       </Card>
     </AppShell>

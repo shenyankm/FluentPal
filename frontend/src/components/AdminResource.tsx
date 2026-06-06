@@ -6,10 +6,24 @@ import { AlertCircle, Edit3, Plus, Trash2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { apiFetch } from "@/lib/api";
@@ -59,7 +73,17 @@ function resourceError(err: unknown, fallbackKey: TranslationKey): ResourceError
   return err instanceof Error ? { message: err.message } : { key: fallbackKey };
 }
 
-export function AdminResource({ title, titleKey, endpoint, writable = true }: { title?: string; titleKey?: TranslationKey; endpoint: string; writable?: boolean }) {
+export function AdminResource({
+  title,
+  titleKey,
+  endpoint,
+  writable = true,
+}: {
+  title?: string;
+  titleKey?: TranslationKey;
+  endpoint: string;
+  writable?: boolean;
+}) {
   const { t } = useI18n();
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<ResourceError | null>(null);
@@ -148,7 +172,11 @@ export function AdminResource({ title, titleKey, endpoint, writable = true }: { 
           <div className="rounded-lg border bg-muted/35 p-4">
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor={`${endpoint}-payload`}>{selected ? t("admin.resource.editing", { id: selected.id }) : t("admin.resource.createNewItem")}</FieldLabel>
+                <FieldLabel htmlFor={`${endpoint}-payload`}>
+                  {selected
+                    ? t("admin.resource.editing", { id: selected.id })
+                    : t("admin.resource.createNewItem")}
+                </FieldLabel>
                 <FieldDescription>{t("admin.resource.payloadDescription")}</FieldDescription>
                 <Textarea
                   id={`${endpoint}-payload`}
@@ -186,9 +214,26 @@ export function AdminResource({ title, titleKey, endpoint, writable = true }: { 
               {rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell className="max-w-40 truncate font-mono text-xs">{row.id}</TableCell>
-                  <TableCell>{String(row.title ?? row.name ?? row.email ?? row.capability ?? row.model_name ?? t("admin.resource.item"))}</TableCell>
                   <TableCell>
-                    <Badge variant={String(row.status ?? row.enabled ?? row.is_active ?? "active").includes("false") ? "outline" : "secondary"}>
+                    {String(
+                      row.title ??
+                        row.name ??
+                        row.email ??
+                        row.capability ??
+                        row.model_name ??
+                        t("admin.resource.item"),
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        String(row.status ?? row.enabled ?? row.is_active ?? "active").includes(
+                          "false",
+                        )
+                          ? "outline"
+                          : "secondary"
+                      }
+                    >
                       {String(row.status ?? row.enabled ?? row.is_active ?? "active")}
                     </Badge>
                   </TableCell>
@@ -200,7 +245,12 @@ export function AdminResource({ title, titleKey, endpoint, writable = true }: { 
                           <Edit3 data-icon="inline-start" />
                           {t("admin.resource.edit")}
                         </Button>
-                        <Button variant="destructive" size="sm" disabled={busy} onClick={() => void remove(row)}>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void remove(row)}
+                        >
                           <Trash2 data-icon="inline-start" />
                           {t("admin.resource.delete")}
                         </Button>

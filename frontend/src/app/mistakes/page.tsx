@@ -13,7 +13,9 @@ export default function MistakesPage() {
   const [items, setItems] = useState<Record<string, string>[]>([]);
 
   useEffect(() => {
-    apiFetch<Record<string, string>[]>("/api/v1/mistakes").then(setItems).catch(() => undefined);
+    apiFetch<Record<string, string>[]>("/api/v1/mistakes")
+      .then(setItems)
+      .catch(() => undefined);
   }, []);
 
   return (

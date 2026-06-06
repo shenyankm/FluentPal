@@ -1,4 +1,12 @@
-import type { ApiEnvelope, AudioAsset, PracticeSession, Report, Scenario, Turn, User } from "@/types/api";
+import type {
+  ApiEnvelope,
+  AudioAsset,
+  PracticeSession,
+  Report,
+  Scenario,
+  Turn,
+  User,
+} from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -43,7 +51,11 @@ export async function login(email: string, password: string): Promise<void> {
   setToken(data.access_token);
 }
 
-export async function register(email: string, password: string, displayName: string): Promise<void> {
+export async function register(
+  email: string,
+  password: string,
+  displayName: string,
+): Promise<void> {
   const data = await apiFetch<{ access_token: string }>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify({ email, password, display_name: displayName }),
@@ -69,7 +81,11 @@ export type PracticeSessionConfig = {
   learning_goals: string[];
 };
 
-export type CreateSessionResult = { session: PracticeSession; ws_url: string; client_session_token: string };
+export type CreateSessionResult = {
+  session: PracticeSession;
+  ws_url: string;
+  client_session_token: string;
+};
 
 export function defaultSessionConfig(scenario: Scenario): PracticeSessionConfig {
   return {
@@ -83,7 +99,10 @@ export function defaultSessionConfig(scenario: Scenario): PracticeSessionConfig 
   };
 }
 
-export function buildSessionPayload(scenarioId: string, config: PracticeSessionConfig): Record<string, unknown> {
+export function buildSessionPayload(
+  scenarioId: string,
+  config: PracticeSessionConfig,
+): Record<string, unknown> {
   return {
     scenario_id: scenarioId,
     level: config.level,
@@ -92,11 +111,16 @@ export function buildSessionPayload(scenarioId: string, config: PracticeSessionC
     coach_voice: config.coach_voice,
     ai_role: config.ai_role,
     user_role: config.user_role,
-    learning_goals: config.learning_goals.map((goal) => goal.trim()).filter((goal) => goal.length > 0),
+    learning_goals: config.learning_goals
+      .map((goal) => goal.trim())
+      .filter((goal) => goal.length > 0),
   };
 }
 
-export async function createSession(scenarioId: string, config: PracticeSessionConfig): Promise<CreateSessionResult> {
+export async function createSession(
+  scenarioId: string,
+  config: PracticeSessionConfig,
+): Promise<CreateSessionResult> {
   return apiFetch("/api/v1/practice/sessions", {
     method: "POST",
     body: JSON.stringify(buildSessionPayload(scenarioId, config)),
@@ -119,7 +143,11 @@ export async function sessionAudioAssets(sessionId: string): Promise<AudioAsset[
   return apiFetch<AudioAsset[]>(`/api/v1/practice/sessions/${sessionId}/audio-assets`);
 }
 
-export async function uploadSessionAudio(sessionId: string, audio: Blob, durationSec: number): Promise<AudioAsset> {
+export async function uploadSessionAudio(
+  sessionId: string,
+  audio: Blob,
+  durationSec: number,
+): Promise<AudioAsset> {
   const form = new FormData();
   form.append("file", audio, "practice-turn.webm");
   form.append("duration_sec", String(durationSec));

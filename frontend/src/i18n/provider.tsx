@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { defaultLocale, isLocale, localeStorageKey, type Locale } from "@/i18n/config";
 import { messages, type TranslationKey } from "@/i18n/messages";
@@ -47,7 +55,10 @@ function detectLocale(): Locale {
     return stored;
   }
 
-  const languages = window.navigator.languages.length > 0 ? window.navigator.languages : [window.navigator.language];
+  const languages =
+    window.navigator.languages.length > 0
+      ? window.navigator.languages
+      : [window.navigator.language];
   const prefersChinese = languages.some((language) => language.toLowerCase().startsWith("zh"));
   return prefersChinese ? "zh-CN" : defaultLocale;
 }

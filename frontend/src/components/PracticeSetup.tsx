@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { buildSessionPayload, createSession, defaultSessionConfig, scenarios } from "@/lib/api";
@@ -53,7 +60,11 @@ export function PracticeSetup() {
         level: "B1",
         ai_role: "HR interviewer",
         user_role: "candidate",
-        goals: [t("scenarios.demo.goal.questions"), t("scenarios.demo.goal.star"), t("scenarios.demo.goal.errors")],
+        goals: [
+          t("scenarios.demo.goal.questions"),
+          t("scenarios.demo.goal.star"),
+          t("scenarios.demo.goal.errors"),
+        ],
         opening_message: "Tell me about a time you solved a difficult problem.",
         is_active: true,
       },
@@ -96,7 +107,8 @@ export function PracticeSetup() {
         if (list.length > 0) {
           const deepLinked = requestedScenario
             ? list.find(
-                (scenario) => scenario.id === requestedScenario || scenario.slug === requestedScenario,
+                (scenario) =>
+                  scenario.id === requestedScenario || scenario.slug === requestedScenario,
               )
             : undefined;
           applyDefaults(deepLinked ?? list[0]);
@@ -182,8 +194,16 @@ export function PracticeSetup() {
     }
   }
 
-  const loadErrorMessage = loadError ? ("message" in loadError ? loadError.message : t(loadError.key)) : null;
-  const submitErrorMessage = submitError ? ("message" in submitError ? submitError.message : t(submitError.key)) : null;
+  const loadErrorMessage = loadError
+    ? "message" in loadError
+      ? loadError.message
+      : t(loadError.key)
+    : null;
+  const submitErrorMessage = submitError
+    ? "message" in submitError
+      ? submitError.message
+      : t(submitError.key)
+    : null;
   const previewPayload = scenarioId
     ? buildSessionPayload(scenarioId, {
         level,
@@ -214,7 +234,11 @@ export function PracticeSetup() {
             <Field>
               <FieldLabel htmlFor="setup-scenario">{t("practiceSetup.field.scenario")}</FieldLabel>
               <Select value={scenarioId} onValueChange={(value) => value && selectScenario(value)}>
-                <SelectTrigger id="setup-scenario" className="w-full" aria-label={t("practiceSetup.field.scenario")}>
+                <SelectTrigger
+                  id="setup-scenario"
+                  className="w-full"
+                  aria-label={t("practiceSetup.field.scenario")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -230,16 +254,28 @@ export function PracticeSetup() {
             </Field>
             <Field>
               <FieldLabel htmlFor="setup-user-role">{t("practiceSetup.field.userRole")}</FieldLabel>
-              <Input id="setup-user-role" value={userRole} onChange={(event) => setUserRole(event.target.value)} />
+              <Input
+                id="setup-user-role"
+                value={userRole}
+                onChange={(event) => setUserRole(event.target.value)}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="setup-ai-role">{t("practiceSetup.field.aiRole")}</FieldLabel>
-              <Input id="setup-ai-role" value={aiRole} onChange={(event) => setAiRole(event.target.value)} />
+              <Input
+                id="setup-ai-role"
+                value={aiRole}
+                onChange={(event) => setAiRole(event.target.value)}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="setup-level">{t("practiceSetup.field.level")}</FieldLabel>
               <Select value={level} onValueChange={(value) => value && setLevel(value)}>
-                <SelectTrigger id="setup-level" className="w-full" aria-label={t("practiceSetup.field.level")}>
+                <SelectTrigger
+                  id="setup-level"
+                  className="w-full"
+                  aria-label={t("practiceSetup.field.level")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -255,8 +291,15 @@ export function PracticeSetup() {
             </Field>
             <Field>
               <FieldLabel htmlFor="setup-duration">{t("practiceSetup.field.duration")}</FieldLabel>
-              <Select value={String(durationSec)} onValueChange={(value) => value && setDurationSec(Number(value))}>
-                <SelectTrigger id="setup-duration" className="w-full" aria-label={t("practiceSetup.field.duration")}>
+              <Select
+                value={String(durationSec)}
+                onValueChange={(value) => value && setDurationSec(Number(value))}
+              >
+                <SelectTrigger
+                  id="setup-duration"
+                  className="w-full"
+                  aria-label={t("practiceSetup.field.duration")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -271,9 +314,18 @@ export function PracticeSetup() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="setup-correction">{t("practiceSetup.field.correction")}</FieldLabel>
-              <Select value={correctionMode} onValueChange={(value) => value && setCorrectionMode(value)}>
-                <SelectTrigger id="setup-correction" className="w-full" aria-label={t("practiceSetup.field.correction")}>
+              <FieldLabel htmlFor="setup-correction">
+                {t("practiceSetup.field.correction")}
+              </FieldLabel>
+              <Select
+                value={correctionMode}
+                onValueChange={(value) => value && setCorrectionMode(value)}
+              >
+                <SelectTrigger
+                  id="setup-correction"
+                  className="w-full"
+                  aria-label={t("practiceSetup.field.correction")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -290,7 +342,11 @@ export function PracticeSetup() {
             <Field>
               <FieldLabel htmlFor="setup-voice">{t("practiceSetup.field.voice")}</FieldLabel>
               <Select value={coachVoice} onValueChange={(value) => value && setCoachVoice(value)}>
-                <SelectTrigger id="setup-voice" className="w-full" aria-label={t("practiceSetup.field.voice")}>
+                <SelectTrigger
+                  id="setup-voice"
+                  className="w-full"
+                  aria-label={t("practiceSetup.field.voice")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -307,7 +363,12 @@ export function PracticeSetup() {
             <Field>
               <FieldLabel htmlFor="setup-goals">{t("practiceSetup.field.goals")}</FieldLabel>
               <FieldDescription>{t("practiceSetup.field.goalsHelper")}</FieldDescription>
-              <Textarea id="setup-goals" value={goalsText} onChange={(event) => setGoalsText(event.target.value)} className="min-h-28" />
+              <Textarea
+                id="setup-goals"
+                value={goalsText}
+                onChange={(event) => setGoalsText(event.target.value)}
+                className="min-h-28"
+              />
             </Field>
             {submitErrorMessage ? (
               <Alert variant="destructive">
@@ -321,7 +382,11 @@ export function PracticeSetup() {
           </FieldGroup>
         </CardContent>
       </Card>
-      {previewPayload ? <span className="sr-only" data-testid="setup-payload">{JSON.stringify(previewPayload)}</span> : null}
+      {previewPayload ? (
+        <span className="sr-only" data-testid="setup-payload">
+          {JSON.stringify(previewPayload)}
+        </span>
+      ) : null}
     </div>
   );
 }

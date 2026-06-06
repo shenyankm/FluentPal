@@ -43,7 +43,9 @@ export function AdminGuard({ children }: { children: ReactNode }) {
             </CardTitle>
             <CardDescription>{t("admin.access.forbiddenDescription")}</CardDescription>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">{t("admin.access.forbiddenDetail")}</CardContent>
+          <CardContent className="text-sm text-muted-foreground">
+            {t("admin.access.forbiddenDetail")}
+          </CardContent>
         </Card>
       </main>
     );

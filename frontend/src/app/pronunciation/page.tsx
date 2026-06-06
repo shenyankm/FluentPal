@@ -18,7 +18,12 @@ export default function PronunciationPage() {
   const [score, setScore] = useState<Record<string, number | string> | null>(null);
 
   async function assess() {
-    setScore(await apiFetch("/api/v1/pronunciation/assess", { method: "POST", body: JSON.stringify({ text, reference_text: text, duration_sec: 5, pause_sec: 0.5 }) }));
+    setScore(
+      await apiFetch("/api/v1/pronunciation/assess", {
+        method: "POST",
+        body: JSON.stringify({ text, reference_text: text, duration_sec: 5, pause_sec: 0.5 }),
+      }),
+    );
   }
 
   return (
@@ -34,7 +39,12 @@ export default function PronunciationPage() {
             <Field>
               <FieldLabel htmlFor="read-aloud">{t("pronunciation.drill.label")}</FieldLabel>
               <FieldDescription>{t("pronunciation.drill.helper")}</FieldDescription>
-              <Textarea id="read-aloud" className="min-h-28" value={text} onChange={(event) => setText(event.target.value)} />
+              <Textarea
+                id="read-aloud"
+                className="min-h-28"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
             </Field>
             <Button onClick={() => void assess()}>
               <Send data-icon="inline-start" />
@@ -45,10 +55,38 @@ export default function PronunciationPage() {
       </Card>
       {score ? (
         <div className="grid gap-3 md:grid-cols-4">
-          <MetricCard label={t("pronunciation.metric.score.label")} value={String(score.score)} detail={t("pronunciation.metric.score.detail")} icon={Gauge} progress={Number(score.score)} animated />
-          <MetricCard label={t("pronunciation.metric.pace.label")} value={String(score.speech_rate_wpm)} detail={t("pronunciation.metric.pace.detail")} icon={Timer} accent="accent" animated />
-          <MetricCard label={t("pronunciation.metric.pause.label")} value={String(score.pause_ratio)} detail={t("pronunciation.metric.pause.detail")} icon={PauseCircle} accent="neutral" animated />
-          <MetricCard label={t("pronunciation.metric.fillers.label")} value={String(score.filler_count)} detail={t("pronunciation.metric.fillers.detail")} icon={Mic} accent="correction" animated />
+          <MetricCard
+            label={t("pronunciation.metric.score.label")}
+            value={String(score.score)}
+            detail={t("pronunciation.metric.score.detail")}
+            icon={Gauge}
+            progress={Number(score.score)}
+            animated
+          />
+          <MetricCard
+            label={t("pronunciation.metric.pace.label")}
+            value={String(score.speech_rate_wpm)}
+            detail={t("pronunciation.metric.pace.detail")}
+            icon={Timer}
+            accent="accent"
+            animated
+          />
+          <MetricCard
+            label={t("pronunciation.metric.pause.label")}
+            value={String(score.pause_ratio)}
+            detail={t("pronunciation.metric.pause.detail")}
+            icon={PauseCircle}
+            accent="neutral"
+            animated
+          />
+          <MetricCard
+            label={t("pronunciation.metric.fillers.label")}
+            value={String(score.filler_count)}
+            detail={t("pronunciation.metric.fillers.detail")}
+            icon={Mic}
+            accent="correction"
+            animated
+          />
         </div>
       ) : null}
     </AppShell>

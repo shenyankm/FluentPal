@@ -34,7 +34,13 @@ describe("AdminGuard", () => {
     mockUseCurrentUser.mockReturnValue({
       loading: false,
       error: null,
-      user: { id: "admin-1", email: "admin@example.com", display_name: "Admin", role: "admin", status: "active" },
+      user: {
+        id: "admin-1",
+        email: "admin@example.com",
+        display_name: "Admin",
+        role: "admin",
+        status: "active",
+      },
     });
 
     render(
@@ -65,7 +71,13 @@ describe("AdminGuard", () => {
     mockUseCurrentUser.mockReturnValue({
       loading: false,
       error: null,
-      user: { id: "user-1", email: "demo@example.com", display_name: "Demo", role: "user", status: "active" },
+      user: {
+        id: "user-1",
+        email: "demo@example.com",
+        display_name: "Demo",
+        role: "user",
+        status: "active",
+      },
     });
 
     render(
