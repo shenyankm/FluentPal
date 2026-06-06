@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.orm import DeclarativeBase
 
 from backend.app.core.config import get_settings
-from backend.app.core.event_loop import configure_windows_event_loop_policy
+from backend.app.core.event_loop import assert_compatible_event_loop, configure_windows_event_loop_policy
 
 configure_windows_event_loop_policy()
 
@@ -82,6 +82,7 @@ async def init_database() -> None:
     """
     from backend.app.db import models  # noqa: F401
 
+    assert_compatible_event_loop()
     if not get_settings().auto_migrate:
         await _ensure_schema_present()
         return

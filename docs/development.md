@@ -183,11 +183,23 @@ docker compose -f infra/docker-compose.yml exec postgres createdb -U fluentpal f
 python -m alembic -c backend/alembic.ini upgrade head
 ```
 
-启动 FastAPI 后端：
+启动 FastAPI 后端（macOS/Linux）：
 
 ```bash
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+Windows 必须在仓库根目录使用 `python -m uvicorn` 启动，并省略 `--reload`：
+
+```powershell
+python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+原因：
+
+- `uvicorn` 控制台脚本会在导入应用前创建默认的 ProactorEventLoop，而异步 psycopg 不支持该 loop。`python -m uvicorn` 从仓库根目录启动时会先经过仓库内的 `sitecustomize.py` 与 `uvicorn/` 兼容垫片，把 selector 事件循环策略设置在 loop 创建之前。
+- `--reload` 的重载子进程会被仓库内的 `uvicorn/` 垫片包遮蔽（缺少 `uvicorn._subprocess`），在 Windows 上无法启动。
+- 如果误用控制台脚本启动，后端会在启动阶段以明确的 RuntimeError 退出并提示正确命令，而不是静默退出。
 
 后端地址：
 
