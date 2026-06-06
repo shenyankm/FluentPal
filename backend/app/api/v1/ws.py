@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.ai.bailian import BailianClient
+from backend.app.ai.bailian import CORRECTION_SYSTEM_PROMPT, BailianClient
 from backend.app.ai.realtime import BailianRealtimeClient
 from backend.app.api.v1.common import add_audit, ensure_session_owner, next_turn_index
 from backend.app.api.v1.practice import ensure_report
@@ -94,26 +94,51 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
 
 
 async def create_correction(db: AsyncSession, user: User, session: PracticeSession, turn: ConversationTurn) -> Correction:
-    data = await BailianClient().chat_json(
+    data, status = await BailianClient().chat_contract(
         purpose="correction",
-        messages=[{"role": "system", "content": "Return structured correction JSON."}, {"role": "user", "content": turn.text}],
+        messages=[
+            {"role": "system", "content": CORRECTION_SYSTEM_PROMPT},
+            {"role": "user", "content": f"Learner turn:\n{turn.text}"},
+        ],
     )
     errors = data.get("errors") or []
-    first = errors[0] if errors else {}
-    correction = Correction(
-        user_id=user.id,
-        session_id=session.id,
-        turn_id=turn.id,
-        error_type=str(first.get("error_type", "expression")),
-        severity=int(first.get("severity", 1)),
-        original=str(first.get("original", turn.text)),
-        corrected=str(first.get("corrected", turn.text)),
-        better_expression=str(first.get("better_expression", "")),
-        explanation_zh=str(first.get("explanation_zh", "")),
-        practice_sentence=str(first.get("practice_sentence", "")),
-        should_interrupt=bool(first.get("should_interrupt", False)),
-    )
-    db.add(correction)
-    db.add(MistakeItem(user_id=user.id, correction_id=correction.id, category=correction.error_type, original=correction.original, corrected=correction.corrected, note=correction.explanation_zh))
-    db.add(ModelCallLog(user_id=user.id, session_id=session.id, turn_id=turn.id, model_name=get_settings().aliyun_bailian_text_model, call_type="correction", status="success"))
+    positive_feedback = str(data.get("positive_feedback") or data.get("turn_summary") or "")
+    if errors:
+        first = errors[0]
+        correction = Correction(
+            user_id=user.id,
+            session_id=session.id,
+            turn_id=turn.id,
+            error_type=str(first.get("error_type", "expression")),
+            severity=int(first.get("severity", 1)),
+            original=str(first.get("original", turn.text)),
+            corrected=str(first.get("corrected", turn.text)),
+            better_expression=str(first.get("better_expression", "")),
+            explanation_zh=str(first.get("explanation_zh", "")),
+            practice_sentence=str(first.get("practice_sentence", "")),
+            should_interrupt=bool(first.get("should_interrupt", False)),
+            status="open",
+        )
+        db.add(correction)
+        db.add(MistakeItem(user_id=user.id, correction_id=correction.id, category=correction.error_type, original=correction.original, corrected=correction.corrected, note=correction.explanation_zh))
+    else:
+        # Legitimate "no mistakes in this turn" case: emit a positive-feedback
+        # card instead of fabricating an identical-text correction. No
+        # MistakeItem is recorded because there is nothing to review.
+        correction = Correction(
+            user_id=user.id,
+            session_id=session.id,
+            turn_id=turn.id,
+            error_type="none",
+            severity=0,
+            original=turn.text,
+            corrected=turn.text,
+            better_expression="",
+            explanation_zh=positive_feedback,
+            practice_sentence="",
+            should_interrupt=False,
+            status="clean",
+        )
+        db.add(correction)
+    db.add(ModelCallLog(user_id=user.id, session_id=session.id, turn_id=turn.id, model_name=get_settings().aliyun_bailian_text_model, call_type="correction", status=status))
     return correction
