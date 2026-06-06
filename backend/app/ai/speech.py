@@ -1,9 +1,12 @@
 """Speech-evaluation provider client for pronunciation assessment.
 
 Transcribes learner audio through Aliyun Bailian / DashScope's OpenAI-compatible
-``/chat/completions`` endpoint using an audio-capable Qwen-Omni model. The audio
-is sent inline as a base64 ``input_audio`` data URI and the recognized text is
-returned to the caller as a raw provider payload.
+``/chat/completions`` endpoint using the Qwen3-ASR-Flash model. DashScope's
+compatible mode does NOT expose an OpenAI-style multipart
+``/audio/transcriptions`` route; ASR is performed by posting JSON to
+``/chat/completions`` with the audio supplied inline as a base64 ``input_audio``
+data URI. The recognized text (``choices[0].message.content``) is returned to the
+caller as a raw provider payload.
 
 When no API key is configured the client returns ``None`` so the caller can fall
 back to the text heuristic, which keeps local tests and no-provider demos working
@@ -67,22 +70,22 @@ class SpeechAssessmentClient:
         audio_format = _detect_audio_format(audio)
         audio_base64 = base64.b64encode(audio).decode("ascii")
         data_uri = f"data:audio/{audio_format};base64,{audio_base64}"
-        instruction = "Transcribe the spoken English in this audio. Output only the verbatim transcription with no extra commentary."
-        if reference_text:
-            instruction = f"Transcribe the spoken English in this audio verbatim. Output only the transcription text. For reference, the speaker was asked to say: {reference_text}"
 
-        payload = {
+        # Qwen3-ASR-Flash request shape (OpenAI-compatible /chat/completions):
+        # a single user turn whose only content part is the inline audio. ASR
+        # behaviour is tuned through ``extra_body.asr_options`` rather than a text
+        # instruction; the recognized text comes back in choices[0].message.content.
+        payload: dict[str, Any] = {
             "model": self.settings.aliyun_bailian_asr_model,
-            "modalities": ["text"],
             "messages": [
                 {
                     "role": "user",
                     "content": [
                         {"type": "input_audio", "input_audio": {"data": data_uri, "format": audio_format}},
-                        {"type": "text", "text": instruction},
                     ],
                 }
             ],
+            "extra_body": {"asr_options": {"language": "en", "enable_itn": True}},
         }
 
         try:

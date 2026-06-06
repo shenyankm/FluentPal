@@ -5,8 +5,14 @@ provider-response parsing boundary, plus the API persistence and report
 integration.
 """
 
+import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
 
 DEFAULT_TEST_DATABASE_URL = "sqlite:///./test_pronunciation.db"
 os.environ.setdefault("DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
@@ -20,6 +26,8 @@ for key in [
 ]:
     os.environ[key] = ""
 
+from backend.app.ai import speech as speech_module  # noqa: E402
+from backend.app.ai.speech import SpeechAssessmentClient  # noqa: E402
 from backend.app.main import create_app  # noqa: E402
 from backend.app.services.pronunciation import fallback_assessment, parse_provider_response  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -76,7 +84,7 @@ def test_parse_provider_response_overrides_and_clamps() -> None:
 
 
 def test_parse_provider_response_reads_chat_completions_shape() -> None:
-    # Sanitized sample observed from DashScope qwen3-omni-flash chat/completions
+    # Sanitized sample observed from DashScope qwen3-asr-flash chat/completions
     # (OpenAI-compatible) with an input_audio base64 message.
     response = {
         "choices": [
@@ -88,7 +96,7 @@ def test_parse_provider_response_reads_chat_completions_shape() -> None:
         ],
         "object": "chat.completion",
         "usage": {"prompt_tokens": 45, "completion_tokens": 9, "total_tokens": 54},
-        "model": "qwen3-omni-flash",
+        "model": "qwen3-asr-flash",
         "id": "chatcmpl-sanitized",
     }
     metrics = parse_provider_response(response, text="", reference_text="I am working on improving my spoken English")
@@ -102,16 +110,120 @@ def test_parse_provider_response_empty_choices_falls_back_to_text() -> None:
     # text is used so the record still stores something meaningful.
     response = {
         "choices": [{"message": {"content": "", "role": "assistant"}, "finish_reason": "stop", "index": 0}],
-        "model": "qwen3-omni-flash",
+        "model": "qwen3-asr-flash",
     }
     metrics = parse_provider_response(response, text="hello world", reference_text=None)
     assert metrics["transcript"] == "hello world"
 
 
-def test_parse_provider_response_tolerates_empty_payload() -> None:
-    metrics = parse_provider_response({}, text="hello world", reference_text=None)
-    assert metrics["transcript"] == "hello world"
-    assert 0 <= metrics["score"] <= 100
+def test_parse_provider_response_silence_keeps_metrics_consistent() -> None:
+    # A non-speech tone yields an empty transcript: completeness, speech_rate and
+    # intelligibility must all read low instead of the previous contradictory mix
+    # (completeness 0 yet intelligibility ~0.96).
+    response = {
+        "choices": [{"message": {"content": "", "role": "assistant"}, "finish_reason": "stop", "index": 0}],
+        "model": "qwen3-asr-flash",
+    }
+    metrics = parse_provider_response(response, text="", reference_text="please introduce yourself")
+    assert metrics["transcript"] == ""
+    assert metrics["speech_rate_wpm"] == 0.0
+    assert metrics["completeness"] == 0.0
+    assert metrics["intelligibility"] == 0.0
+    assert metrics["score"] < 40
+
+
+def _patch_transport(monkeypatch: pytest.MonkeyPatch, handler: Callable[[httpx.Request], httpx.Response]) -> dict[str, Any]:
+    """Route the client's httpx call through a MockTransport, no live network."""
+
+    captured: dict[str, Any] = {}
+
+    def _record(request: httpx.Request) -> httpx.Response:
+        captured["request"] = request
+        return handler(request)
+
+    transport = httpx.MockTransport(_record)
+    real_async_client = httpx.AsyncClient
+
+    def _factory(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
+        kwargs["transport"] = transport
+        return real_async_client(*args, **kwargs)
+
+    monkeypatch.setattr(speech_module.httpx, "AsyncClient", _factory)
+    return captured
+
+
+@pytest.mark.asyncio
+async def test_assess_audio_posts_asr_chat_completions_and_parses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
+    get_settings_cache = speech_module.get_settings
+    get_settings_cache.cache_clear()
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "hello there", "role": "assistant"}, "finish_reason": "stop", "index": 0}],
+                "model": "qwen3-asr-flash",
+            },
+        )
+
+    captured = _patch_transport(monkeypatch, handler)
+    try:
+        client = SpeechAssessmentClient()
+        result = await client.assess_audio(audio=b"RIFFfake-wav-bytes", reference_text=None)
+    finally:
+        get_settings_cache.cache_clear()
+
+    assert result is not None
+    assert result["transcript"] == "hello there"
+
+    request = captured["request"]
+    assert request.url.path.endswith("/chat/completions")
+    body = request.read().decode()
+    assert "qwen3-asr-flash" in body
+    assert "input_audio" in body
+    assert "asr_options" in body
+    # Audio payload must be base64-embedded, never sent as a raw bytes field.
+    assert "data:audio/wav;base64," in body
+
+
+@pytest.mark.asyncio
+async def test_assess_audio_logs_warning_and_falls_back_on_404(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
+    get_settings_cache = speech_module.get_settings
+    get_settings_cache.cache_clear()
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, text="")
+
+    _patch_transport(monkeypatch, handler)
+    provider_logger = speech_module.logger
+    # Alembic's fileConfig (run during another test's app startup) disables
+    # pre-existing loggers, which would silence this one. Re-enable + force
+    # WARNING and propagation so caplog's root handler captures the record.
+    previous_level = provider_logger.level
+    previous_disabled = provider_logger.disabled
+    previous_propagate = provider_logger.propagate
+    provider_logger.disabled = False
+    provider_logger.propagate = True
+    provider_logger.setLevel(logging.WARNING)
+    try:
+        client = SpeechAssessmentClient()
+        with caplog.at_level(logging.WARNING):
+            result = await client.assess_audio(audio=b"RIFFfake-wav-bytes", reference_text=None)
+    finally:
+        provider_logger.setLevel(previous_level)
+        provider_logger.disabled = previous_disabled
+        provider_logger.propagate = previous_propagate
+        get_settings_cache.cache_clear()
+
+    # Graceful fallback to the heuristic.
+    assert result is None
+    # Exactly one structured warning carrying the HTTP status, no silent swallow.
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and r.name == provider_logger.name]
+    assert len(warnings) == 1
+    assert "speech_assessment_provider_failed" in warnings[0].getMessage()
+    assert "status=404" in warnings[0].getMessage()
 
 
 def test_assess_text_path_persists_record() -> None:
