@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +15,22 @@ from backend.app.services.rate_limit import RateLimiter
 from backend.app.services.seed import seed_database
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Run startup bootstrap through the lifespan protocol.
+
+    FastAPI deprecated ``@app.on_event("startup")`` in favor of lifespan
+    handlers, so database init and seeding live here.
+    """
+    await init_database()
+    async with AsyncSessionLocal() as db:
+        await seed_database(db)
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title=settings.app_name, version="0.1.0")
+    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=_lifespan)
     rate_limiter = RateLimiter(settings.redis_url, settings.rate_limit_per_minute)
     storage_root = Path(settings.storage_root)
     storage_root.mkdir(parents=True, exist_ok=True)
@@ -38,12 +53,6 @@ def create_app() -> FastAPI:
         if not rate_limiter.allow(f"{client_host}:{request.url.path}"):
             return JSONResponse(status_code=429, content={"code": 429, "message": "rate_limited", "data": None})
         return await call_next(request)
-
-    @app.on_event("startup")
-    async def on_startup() -> None:
-        await init_database()
-        async with AsyncSessionLocal() as db:
-            await seed_database(db)
 
     @app.get("/health")
     def health() -> dict[str, str]:
