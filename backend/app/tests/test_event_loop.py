@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from backend.app.core.event_loop import configure_windows_event_loop_policy
+from backend.app.core.event_loop import assert_compatible_event_loop, configure_windows_event_loop_policy
 from uvicorn.main import _external_sys_path
 
 
@@ -27,6 +27,38 @@ def test_skips_event_loop_policy_on_non_windows(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(asyncio, "set_event_loop_policy", lambda next_policy: calls.append(next_policy))
 
     configure_windows_event_loop_policy()
+
+    assert calls == []
+
+
+def test_assert_compatible_event_loop_rejects_windows_proactor(monkeypatch: pytest.MonkeyPatch) -> None:
+    class ProactorEventLoop:
+        pass
+
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setattr(asyncio, "get_running_loop", lambda: ProactorEventLoop())
+
+    with pytest.raises(RuntimeError, match="python -m uvicorn backend.app.main:app"):
+        assert_compatible_event_loop()
+
+
+def test_assert_compatible_event_loop_accepts_windows_selector(monkeypatch: pytest.MonkeyPatch) -> None:
+    class SelectorEventLoop:
+        pass
+
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setattr(asyncio, "get_running_loop", lambda: SelectorEventLoop())
+
+    assert_compatible_event_loop()
+
+
+def test_assert_compatible_event_loop_skips_non_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[object] = []
+
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr(asyncio, "get_running_loop", lambda: calls.append(object()))
+
+    assert_compatible_event_loop()
 
     assert calls == []
 
