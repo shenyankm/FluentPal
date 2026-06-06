@@ -7,6 +7,7 @@ integration.
 
 import os
 from pathlib import Path
+from unittest.mock import patch
 
 DEFAULT_TEST_DATABASE_URL = "sqlite:///./test_pronunciation.db"
 os.environ.setdefault("DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
@@ -178,6 +179,54 @@ def test_assess_audio_asset_uses_fallback_without_provider() -> None:
         report = client.patch(f"/api/v1/practice/sessions/{session['id']}/end", headers=headers)
         assert report.status_code == 200, report.text
         assert "pronunciation" in report.json()["data"]["dimension_scores"]
+
+
+def test_assess_rejects_unreadable_requested_audio() -> None:
+    # The caller requested an audio asset and the provider is configured, but its
+    # stored bytes cannot be read (missing/corrupt local or OSS object). This must
+    # surface as a 422 instead of silently persisting a "provider_fallback" record
+    # falsely tied to audio evidence that was never read.
+    with make_client() as client:
+        headers = auth_headers(client)
+        scenarios = client.get("/api/v1/scenarios").json()["data"]
+        session = client.post(
+            "/api/v1/practice/sessions",
+            headers=headers,
+            json={
+                "scenario_id": scenarios[0]["id"],
+                "level": "B1",
+                "duration_sec": 600,
+                "correction_mode": "after_turn",
+                "coach_voice": "default_female",
+                "ai_role": "coach",
+                "user_role": "learner",
+                "learning_goals": ["fluency"],
+            },
+        ).json()["data"]["session"]
+        audio = client.post(
+            f"/api/v1/practice/sessions/{session['id']}/audio-assets",
+            headers=headers,
+            files={"file": ("turn.webm", b"fake-audio-bytes", "audio/webm")},
+            data={"duration_sec": "2.5"},
+        ).json()["data"]
+
+        with patch("backend.app.api.v1.learning.SpeechAssessmentClient.available", new=True), patch("backend.app.api.v1.learning.StorageService.read_bytes", return_value=None):
+            response = client.post(
+                "/api/v1/pronunciation/assess",
+                headers=headers,
+                json={
+                    "text": "I am working on improving my spoken English.",
+                    "reference_text": "I am working on improving my spoken English.",
+                    "session_id": session["id"],
+                    "audio_asset_id": audio["id"],
+                },
+            )
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"] == "audio_asset_unreadable"
+
+        # No assessment record should have been persisted for the failed request.
+        listed = client.get("/api/v1/pronunciation/assessments", headers=headers).json()["data"]
+        assert all(item["audio_asset_id"] != audio["id"] for item in listed)
 
 
 def test_assess_rejects_audio_asset_from_other_session() -> None:
