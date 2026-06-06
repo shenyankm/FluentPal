@@ -135,12 +135,17 @@ async def pronunciation_assess(payload: PronunciationIn, current_user: Annotated
         client = SpeechAssessmentClient()
         if client.available:
             audio = StorageService().read_bytes(object_key=asset.object_key, provider=asset.storage_provider)
-            if audio is not None:
-                response = await client.assess_audio(audio=audio, reference_text=payload.reference_text)
-                if response is not None:
-                    metrics = parse_provider_response(response, text=payload.text, reference_text=payload.reference_text)
-                    source = "provider"
-                    provider = client.settings.aliyun_bailian_asr_model
+            # The caller explicitly requested this asset, so a missing/corrupt
+            # object is a hard error: silently degrading to the text heuristic
+            # would persist a "provider_fallback" record falsely tied to audio
+            # evidence that was never read. Surface it as a 422 instead.
+            if audio is None:
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="audio_asset_unreadable")
+            response = await client.assess_audio(audio=audio, reference_text=payload.reference_text)
+            if response is not None:
+                metrics = parse_provider_response(response, text=payload.text, reference_text=payload.reference_text)
+                source = "provider"
+                provider = client.settings.aliyun_bailian_asr_model
 
     if metrics is None:
         metrics = fallback_assessment(payload.text, reference_text=payload.reference_text, duration_sec=payload.duration_sec, pause_sec=payload.pause_sec)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BriefcaseBusiness, Target } from "lucide-react";
 
@@ -92,7 +93,15 @@ export function ScenarioList() {
               <CardAction>
                 <Badge variant={index === 0 ? "default" : "secondary"}>{scenario.level}</Badge>
               </CardAction>
-              <CardTitle className="text-xl">{scenario.title}</CardTitle>
+              <CardTitle className="text-xl">
+                {scenario.id === "demo" ? (
+                  scenario.title
+                ) : (
+                  <Link href={`/scenarios/${scenario.id}`} className="hover:underline">
+                    {scenario.title}
+                  </Link>
+                )}
+              </CardTitle>
               <CardDescription>{scenario.description}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
