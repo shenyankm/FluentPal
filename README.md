@@ -118,7 +118,9 @@ Current V1 dependencies:
 - AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos.
 - Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
 
-Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, WebSocket practice gateway, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, HttpOnly cookie session authentication with server-side refresh-token rotation and logout invalidation, WebSocket practice gateway, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+
+The cookie-session migration adds no new third-party dependency: it reuses the existing PyJWT and passlib backend libraries and the Python standard library (`secrets`, `hashlib`) for opaque refresh tokens, and relies on the existing `fetch` `credentials: "include"` browser behavior on the frontend.
 
 ## Contribution Rules
 

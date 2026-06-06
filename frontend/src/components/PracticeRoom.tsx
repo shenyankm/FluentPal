@@ -35,7 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
-import { endSession, getToken, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
+import { endSession, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Correction, Report } from "@/types/api";
 
@@ -66,12 +66,13 @@ export function PracticeRoom() {
   useEffect(() => () => socket.current?.close(), []);
 
   function connect() {
-    const token = getToken();
-    if (!token || params.sessionId === "demo-session") {
+    if (params.sessionId === "demo-session") {
       setStatusKey("practiceRoom.status.demoMode");
       return;
     }
-    const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`, token));
+    // Authentication rides on the HttpOnly session cookie sent with the handshake;
+    // no browser-readable token is placed in the URL.
+    const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`));
     socket.current = ws;
     ws.onopen = () => setStatusKey("practiceRoom.status.connected");
     ws.onclose = () => setStatusKey("practiceRoom.status.closed");

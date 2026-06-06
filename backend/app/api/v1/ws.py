@@ -1,5 +1,6 @@
 from typing import Any
 
+import jwt
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,16 +17,31 @@ from backend.app.schemas import CorrectionOut, ReportOut
 router = APIRouter()
 
 
+async def _authenticate_ws(websocket: WebSocket, db: AsyncSession, token: str | None) -> User | None:
+    """Resolve the practice WebSocket user.
+
+    Prefers the HttpOnly session cookie sent with the handshake (no browser-readable
+    token), then falls back to a short-lived realtime/session token query parameter.
+    """
+    candidate = websocket.cookies.get(get_settings().session_cookie_name) or token
+    if not candidate:
+        return None
+    try:
+        payload = decode_access_token(candidate)
+    except jwt.PyJWTError:
+        return None
+    user = await db.get(User, payload.get("sub"))
+    if user is None or user.status != "active":
+        return None
+    return user
+
+
 @router.websocket("/ws/practice/{session_id}")
 async def practice_ws(websocket: WebSocket, session_id: str, token: str | None = None) -> None:
     await websocket.accept()
     async with AsyncSessionLocal() as db:
         try:
-            if token:
-                payload = decode_access_token(token)
-                user = await db.get(User, payload.get("sub"))
-            else:
-                user = None
+            user = await _authenticate_ws(websocket, db, token)
             if user is None:
                 await websocket.send_json({"type": "error", "payload": {"message": "invalid_token"}})
                 await websocket.close(code=4401)

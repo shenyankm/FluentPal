@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { currentUser, getToken } from "@/lib/api";
+import { currentUser } from "@/lib/api";
 import type { User } from "@/types/api";
 
 type CurrentUserState = {
@@ -15,11 +15,6 @@ export function useCurrentUser(): CurrentUserState {
   const [state, setState] = useState<CurrentUserState>({ user: null, loading: true, error: null });
 
   useEffect(() => {
-    if (!getToken()) {
-      setState({ user: null, loading: false, error: null });
-      return;
-    }
-
     let active = true;
     setState({ user: null, loading: true, error: null });
 

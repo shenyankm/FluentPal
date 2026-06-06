@@ -12,21 +12,6 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  return window.localStorage.getItem("fluentpal_token");
-}
-
-export function setToken(token: string): void {
-  window.localStorage.setItem("fluentpal_token", token);
-}
-
-export function clearToken(): void {
-  window.localStorage.removeItem("fluentpal_token");
-}
-
 const LOGIN_PATH = "/auth/login";
 
 // Auth endpoints handle their own 401s inline (e.g. wrong password on the
@@ -37,28 +22,27 @@ function isAuthEndpoint(path: string): boolean {
   return AUTH_ENDPOINTS.has(path.split("?")[0]);
 }
 
-// When an authenticated request returns 401 the stored session is no longer
-// valid. Clear it and bounce the user to the login page so protected pages
-// stop rendering stale content. Guarded so it is a no-op during SSR and so it
-// never loops while already on an /auth/* route.
+// When an authenticated request returns 401 the HttpOnly session cookies are no
+// longer valid. The server clears them on the failing response, so the client
+// only needs to bounce the user to the login page so protected pages stop
+// rendering stale content. Guarded so it is a no-op during SSR and so it never
+// loops while already on an /auth/* route.
 function handleUnauthenticated(): void {
   if (typeof window === "undefined") {
     return;
   }
-  clearToken();
   if (!window.location.pathname.startsWith("/auth/")) {
     window.location.assign(LOGIN_PATH);
   }
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
@@ -73,11 +57,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 }
 
 export async function login(email: string, password: string): Promise<void> {
-  const data = await apiFetch<{ access_token: string }>("/api/v1/auth/login", {
+  await apiFetch("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
-  setToken(data.access_token);
 }
 
 export async function register(
@@ -85,11 +68,18 @@ export async function register(
   password: string,
   displayName: string,
 ): Promise<void> {
-  const data = await apiFetch<{ access_token: string }>("/api/v1/auth/register", {
+  await apiFetch("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify({ email, password, display_name: displayName }),
   });
-  setToken(data.access_token);
+}
+
+export async function refreshSession(): Promise<void> {
+  await apiFetch("/api/v1/auth/refresh", { method: "POST" });
+}
+
+export async function logout(): Promise<void> {
+  await apiFetch("/api/v1/auth/logout", { method: "POST" });
 }
 
 export async function currentUser(): Promise<User> {
@@ -204,9 +194,12 @@ export async function history(): Promise<PracticeSession[]> {
   return apiFetch<PracticeSession[]>("/api/v1/history");
 }
 
-export function wsUrl(path: string, token: string): string {
+export function wsUrl(path: string, token?: string): string {
   const base = API_BASE.replace(/^http/, "ws");
-  return `${base}${path}?token=${encodeURIComponent(token)}`;
+  if (token) {
+    return `${base}${path}?token=${encodeURIComponent(token)}`;
+  }
+  return `${base}${path}`;
 }
 
 export function mediaUrl(url: string | null): string | null {

@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 1440
+    refresh_token_expire_days: int = 14
+
+    session_cookie_name: str = "fluentpal_access"
+    refresh_cookie_name: str = "fluentpal_refresh"
+    session_cookie_domain: str | None = None
+    session_cookie_secure: bool = False
+    session_cookie_samesite: str = "lax"
 
     database_url: str = "sqlite:///./fluentpal.db"
     # Local/dev bootstrap: apply Alembic migrations on startup so the app is
