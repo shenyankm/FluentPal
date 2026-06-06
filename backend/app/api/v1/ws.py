@@ -6,12 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.ai.bailian import BailianClient
 from backend.app.ai.realtime import BailianRealtimeClient
 from backend.app.api.v1.common import add_audit, ensure_session_owner, next_turn_index
-from backend.app.api.v1.practice import ensure_report
 from backend.app.core.config import get_settings
 from backend.app.core.security import decode_access_token
 from backend.app.db.models import ConversationTurn, Correction, MistakeItem, ModelCallLog, PracticeSession, TranscriptSegment, User, utcnow
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.schemas import CorrectionOut, ReportOut
+from backend.app.services.report_jobs import queue_report
 
 router = APIRouter()
 
@@ -81,8 +81,8 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
                 elif event_type == "end":
                     session.status = "ended"
                     session.ended_at = utcnow()
-                    report = await ensure_report(db, session, user)
                     add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
+                    report = await queue_report(db, session, user.id)
                     await db.commit()
                     await websocket.send_json({"type": "session.ended", "payload": ReportOut.model_validate(report).model_dump(mode="json")})
                     await websocket.close()

@@ -63,6 +63,7 @@ export function ReportView() {
       setReport({
         id: "demo-report",
         session_id: "demo-session",
+        status: "ready",
         overall_score: 78,
         cefr_estimate: "B1",
         dimension_scores: {
@@ -82,21 +83,63 @@ export function ReportView() {
       });
       return;
     }
-    sessionReport(params.sessionId)
-      .then(setReport)
-      .catch(() => undefined);
-    sessionTurns(params.sessionId)
-      .then(setTurns)
-      .catch(() => undefined);
-    sessionAudioAssets(params.sessionId)
-      .then(setAudioAssets)
-      .catch(() => undefined);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const poll = () => {
+      sessionReport(params.sessionId)
+        .then((next) => {
+          if (!active) {
+            return;
+          }
+          setReport(next);
+          if (next.status === "pending") {
+            timer = setTimeout(poll, 3000);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    poll();
+    sessionTurns(params.sessionId).then(setTurns).catch(() => undefined);
+    sessionAudioAssets(params.sessionId).then(setAudioAssets).catch(() => undefined);
+
+    return () => {
+      active = false;
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
   }, [params.sessionId]);
 
   if (!report) {
     return (
       <Card className="rounded-lg">
         <CardContent>{t("report.loading")}</CardContent>
+      </Card>
+    );
+  }
+
+  if (report.status === "pending") {
+    return (
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>{t("report.pending.title")}</CardTitle>
+          <CardDescription>{t("report.pending.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>{t("report.loading")}</CardContent>
+      </Card>
+    );
+  }
+
+  if (report.status === "failed") {
+    return (
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>{t("report.failed.title")}</CardTitle>
+          <CardDescription>{t("report.failed.description")}</CardDescription>
+        </CardHeader>
+        {report.error ? <CardContent className="text-sm text-muted-foreground">{report.error}</CardContent> : null}
       </Card>
     );
   }

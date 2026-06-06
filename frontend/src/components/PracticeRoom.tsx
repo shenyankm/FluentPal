@@ -250,6 +250,7 @@ export function PracticeRoom() {
       setReport({
         id: "demo-report",
         session_id: params.sessionId,
+        status: "ready",
         overall_score: 78,
         cefr_estimate: "B1",
         dimension_scores: {
@@ -472,15 +473,19 @@ export function PracticeRoom() {
           <Card className="relative rounded-lg bg-sidebar text-sidebar-foreground">
             <BorderBeam size={160} duration={9} colorFrom="#22d3ee" colorTo="#f97316" />
             <CardHeader>
-              <CardTitle>{t("practiceRoom.reportReady")}</CardTitle>
+              <CardTitle>{report.status === "pending" ? t("report.pending.title") : t("practiceRoom.reportReady")}</CardTitle>
               <CardDescription className="text-sidebar-foreground/70">
-                {report.cefr_estimate} · {report.summary_en}
+                {report.status === "pending" ? t("report.pending.description") : `${report.cefr_estimate} · ${report.summary_en}`}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-5xl font-semibold text-cyan-200">
-                <NumberTicker value={report.overall_score} />
-              </p>
+              {report.status === "pending" ? (
+                <p className="text-sm text-sidebar-foreground/70">{t("report.loading")}</p>
+              ) : (
+                <p className="text-5xl font-semibold text-cyan-200">
+                  <NumberTicker value={report.overall_score} />
+                </p>
+              )}
             </CardContent>
           </Card>
         ) : null}
