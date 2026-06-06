@@ -3,16 +3,24 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from backend.app.core.event_loop import configure_windows_event_loop_policy
 
-from backend.app.api.v1.routes import api_router, ws_router
-from backend.app.core.config import get_settings
-from backend.app.db.session import AsyncSessionLocal, init_database
-from backend.app.services.rate_limit import RateLimiter
-from backend.app.services.seed import seed_database
+# psycopg's async driver rejects the Windows-default ProactorEventLoop, so the
+# documented ``uvicorn backend.app.main:app`` command crashes at startup when
+# DATABASE_URL points at PostgreSQL. Select the selector loop policy before any
+# event loop is created via the shared helper, which no-ops on non-Windows.
+configure_windows_event_loop_policy()
+
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from backend.app.api.v1.routes import api_router, ws_router  # noqa: E402
+from backend.app.core.config import get_settings  # noqa: E402
+from backend.app.db.session import AsyncSessionLocal, init_database  # noqa: E402
+from backend.app.services.rate_limit import RateLimiter  # noqa: E402
+from backend.app.services.seed import seed_database  # noqa: E402
 
 
 @asynccontextmanager

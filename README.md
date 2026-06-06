@@ -55,6 +55,11 @@ Run backend:
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+On Windows, the backend entry point automatically selects the asyncio
+selector event loop policy, because psycopg's async driver rejects the
+Windows-default ProactorEventLoop when DATABASE_URL points at PostgreSQL.
+No extra flag is needed; importing `backend.app.main` applies the policy.
+
 The schema is owned by reviewed Alembic revisions, not runtime metadata
 creation. For local/dev convenience the app applies migrations on startup when
 `AUTO_MIGRATE=true` (the default). In production, set `AUTO_MIGRATE=false` and
