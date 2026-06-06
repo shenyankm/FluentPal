@@ -1,16 +1,25 @@
+import asyncio
+import sys
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+# psycopg's async driver rejects the Windows-default ProactorEventLoop, so the
+# documented ``uvicorn backend.app.main:app`` command crashes at startup when
+# DATABASE_URL points at PostgreSQL. Select the selector loop policy before any
+# event loop is created. The hasattr guard keeps this safe on non-Windows.
+if sys.platform == "win32" and hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-from backend.app.api.v1.routes import api_router, ws_router
-from backend.app.core.config import get_settings
-from backend.app.db.session import AsyncSessionLocal, init_database
-from backend.app.services.rate_limit import RateLimiter
-from backend.app.services.seed import seed_database
+from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from backend.app.api.v1.routes import api_router, ws_router  # noqa: E402
+from backend.app.core.config import get_settings  # noqa: E402
+from backend.app.db.session import AsyncSessionLocal, init_database  # noqa: E402
+from backend.app.services.rate_limit import RateLimiter  # noqa: E402
+from backend.app.services.seed import seed_database  # noqa: E402
 
 
 def create_app() -> FastAPI:
