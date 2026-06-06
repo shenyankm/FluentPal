@@ -200,6 +200,135 @@ def test_ws_falls_back_when_provider_connection_fails(monkeypatch: Any) -> None:
     assert len(fallback_warnings) == 1
 
 
+def _turn_sources(session_id: str, speaker: str) -> list[str]:
+    async def run() -> list[str]:
+        async with AsyncSessionLocal() as db:
+            rows = await db.scalars(select(ConversationTurn).where(ConversationTurn.session_id == session_id, ConversationTurn.speaker == speaker))
+            return [str((turn.metadata_json or {}).get("turn_source")) for turn in rows]
+
+    return asyncio.run(run())
+
+
+def _provider_fallback_audit_count(session_id: str) -> int:
+    async def run() -> int:
+        async with AsyncSessionLocal() as db:
+            value = await db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "practice.session.provider_fallback", AuditLog.target_id == session_id))
+            return int(value or 0)
+
+    return asyncio.run(run())
+
+
+def test_ws_emits_provider_fallback_on_invalid_credentials(monkeypatch: Any) -> None:
+    """A configured-but-invalid key surfaces a provider.fallback event + audit.
+
+    The turn must still complete (via the deterministic fallback) but must not be
+    persisted as a fabricated provider success: its metadata is fallback-sourced.
+    """
+    import backend.app.ai.realtime as realtime_module
+
+    async def boom(self: object) -> object:
+        raise RuntimeError("HTTP 401 from provider")
+
+    monkeypatch.setattr(realtime_module.BailianRealtimeClient, "open_session", boom)
+
+    with make_client() as client:
+        token = auth_token(client)
+        headers = {"Authorization": f"Bearer {token}"}
+        session_id = _create_session(client, headers)
+        audio_chunk = base64.b64encode(b"\x00\x00" * 16).decode("ascii")
+        with client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws:
+            assert ws.receive_json()["type"] == "session.ready"
+            ws.send_json({"type": "audio.append", "payload": {"text": "Hello.", "audio": audio_chunk}})
+            ws.send_json({"type": "audio.commit", "payload": {"text": "Hello."}})
+            received: list[dict[str, object]] = []
+            while True:
+                message = ws.receive_json()
+                received.append(message)
+                if message["type"] == "correction.card":
+                    break
+            types = [message["type"] for message in received]
+            # The provider->fallback transition is part of the WS contract now.
+            assert "provider.fallback" in types
+            fallback_event = next(m for m in received if m["type"] == "provider.fallback")
+            assert isinstance(fallback_event["payload"], dict)
+            assert fallback_event["payload"]["reason"] == "provider_open_failed"
+            # The turn still completes through the fallback relay.
+            assert "ai.text.delta" in types
+            assert "ai.audio.delta" in types
+            ws.send_json({"type": "end", "payload": {}})
+            assert ws.receive_json()["type"] == "session.ended"
+        assert _turn_count(session_id, "user") == 1
+        # Exactly one structured audit entry; not a fabricated provider success.
+        assert _provider_fallback_audit_count(session_id) == 1
+        assert _turn_sources(session_id, "ai") == ["fallback"]
+        assert _turn_sources(session_id, "user") == ["fallback"]
+
+
+def test_ws_emits_provider_fallback_when_events_raise_mid_turn(monkeypatch: Any) -> None:
+    """A provider that connects but raises during events() must not fabricate success."""
+    import backend.app.ai.realtime as realtime_module
+
+    class _MidTurnFailSession(realtime_module.RealtimeSession):
+        fallback = False
+
+        async def append_audio(self, audio_base64: str) -> None:
+            return None
+
+        async def commit_audio(self) -> None:
+            return None
+
+        async def create_response(self) -> None:
+            return None
+
+        async def cancel_response(self) -> None:
+            return None
+
+        def events(self, timeout: float = 30.0) -> Any:
+            async def _gen() -> Any:
+                raise RuntimeError("provider stream dropped mid-turn")
+                yield  # pragma: no cover - makes this an async generator
+
+            return _gen()
+
+        async def close(self) -> None:
+            return None
+
+    async def open_failing(self: object) -> object:
+        return _MidTurnFailSession()
+
+    monkeypatch.setattr(realtime_module.BailianRealtimeClient, "open_session", open_failing)
+
+    with make_client() as client:
+        token = auth_token(client)
+        headers = {"Authorization": f"Bearer {token}"}
+        session_id = _create_session(client, headers)
+        audio_chunk = base64.b64encode(b"\x00\x00" * 16).decode("ascii")
+        with client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws:
+            assert ws.receive_json()["type"] == "session.ready"
+            ws.send_json({"type": "audio.append", "payload": {"text": "Hello.", "audio": audio_chunk}})
+            ws.send_json({"type": "audio.commit", "payload": {"text": "Hello."}})
+            received: list[dict[str, object]] = []
+            while True:
+                message = ws.receive_json()
+                received.append(message)
+                if message["type"] == "correction.card":
+                    break
+            types = [message["type"] for message in received]
+            assert "provider.fallback" in types
+            fallback_event = next(m for m in received if m["type"] == "provider.fallback")
+            assert isinstance(fallback_event["payload"], dict)
+            assert fallback_event["payload"]["reason"] == "provider_response_failed"
+            # The turn completes through the fallback relay rather than failing.
+            assert "ai.text.delta" in types
+            assert "ai.audio.delta" in types
+            ws.send_json({"type": "end", "payload": {}})
+            assert ws.receive_json()["type"] == "session.ended"
+        assert _turn_count(session_id, "user") == 1
+        assert _provider_fallback_audit_count(session_id) == 1
+        # The persisted turn is marked fallback-sourced, never a fabricated success.
+        assert _turn_sources(session_id, "ai") == ["fallback"]
+
+
 def test_ws_barge_in_records_interruption() -> None:
     with make_client() as client:
         token = auth_token(client)
