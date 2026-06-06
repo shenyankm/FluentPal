@@ -68,6 +68,30 @@ def test_refresh_rotates_refresh_cookie_and_invalidates_old_one() -> None:
         assert replay.status_code == 401
 
 
+def test_concurrent_refresh_with_same_cookie_has_single_winner() -> None:
+    # Two /auth/refresh calls presenting the SAME refresh cookie must not both
+    # rotate. The first claims the token via the conditional UPDATE; the second,
+    # replaying the now-revoked cookie, must be rejected (409/401) and must not
+    # mint a new session. TestClient is synchronous, so the calls run back to
+    # back rather than truly in parallel; this is the closest the sync test
+    # stack can get to the race. The atomic single-statement UPDATE in
+    # /auth/refresh is what makes the real concurrent case safe on Postgres and
+    # SQLite alike.
+    with make_client() as client:
+        client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
+        contended_refresh = client.cookies[REFRESH_COOKIE]
+
+        first = client.post("/api/v1/auth/refresh")
+        assert first.status_code == 200, first.text
+
+        # The loser replays the original cookie that the winner just revoked.
+        client.cookies.set(REFRESH_COOKIE, contended_refresh)
+        second = client.post("/api/v1/auth/refresh")
+        assert second.status_code in (401, 409), second.text
+        # The loser must not be issued a usable session.
+        assert second.status_code != 200
+
+
 def test_logout_invalidates_session_and_clears_cookies() -> None:
     with make_client() as client:
         client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})

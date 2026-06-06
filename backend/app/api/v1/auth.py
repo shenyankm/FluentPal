@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_current_user
@@ -82,7 +82,8 @@ async def refresh(request: Request, response: Response, db: Annotated[AsyncSessi
     refresh_cookie = request.cookies.get(get_settings().refresh_cookie_name)
     if not refresh_cookie:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="missing_refresh_token")
-    session = await scalar_first(db, select(RefreshSession).where(RefreshSession.token_hash == hash_refresh_token(refresh_cookie)))
+    token_hash = hash_refresh_token(refresh_cookie)
+    session = await scalar_first(db, select(RefreshSession).where(RefreshSession.token_hash == token_hash))
     now = utcnow()
     if session is None or session.revoked_at is not None or _as_aware(session.expires_at) <= now:
         clear_session_cookies(response)
@@ -91,8 +92,12 @@ async def refresh(request: Request, response: Response, db: Annotated[AsyncSessi
     if user is None or user.status != "active":
         clear_session_cookies(response)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="user_not_found")
-    # Rotate: revoke the presented refresh token and issue a fresh access/refresh pair.
-    new_access = create_access_token(user.id, user.role)
+    # Rotate atomically: claim the presented refresh token with a single
+    # conditional UPDATE before issuing anything new. Concurrent /auth/refresh
+    # calls with the same cookie race on this statement; exactly one affects a
+    # row (revoked_at was NULL), and the loser sees rowcount 0 and is rejected.
+    # This is one atomic SQL statement on both PostgreSQL and SQLite, so no
+    # explicit row-level lock is required.
     new_refresh = generate_refresh_token()
     rotated = RefreshSession(
         user_id=user.id,
@@ -102,8 +107,14 @@ async def refresh(request: Request, response: Response, db: Annotated[AsyncSessi
     )
     db.add(rotated)
     await db.flush()
-    session.revoked_at = now
-    session.rotated_to = rotated.id
+    claim = await db.execute(update(RefreshSession).where(RefreshSession.token_hash == token_hash, RefreshSession.revoked_at.is_(None)).values(revoked_at=now, rotated_to=rotated.id))
+    if claim.rowcount != 1:
+        # Another concurrent request already rotated this token. Roll back the
+        # new session we staged and reject the loser without re-issuing cookies.
+        await db.rollback()
+        clear_session_cookies(response)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="refresh_token_already_rotated")
+    new_access = create_access_token(user.id, user.role)
     set_session_cookies(response, new_access, new_refresh)
     add_audit(db, user, "auth.refresh", "refresh_session", rotated.id)
     await db.commit()
