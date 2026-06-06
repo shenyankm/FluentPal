@@ -1,8 +1,9 @@
+import structlog
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.ai.bailian import BailianClient
-from backend.app.ai.realtime import BailianRealtimeClient, RealtimeSession
+from backend.app.ai.realtime import BailianRealtimeClient, FallbackRealtimeSession, RealtimeSession
 from backend.app.api.v1.common import add_audit, ensure_session_owner, next_turn_index
 from backend.app.api.v1.practice import ensure_report
 from backend.app.core.config import get_settings
@@ -12,6 +13,7 @@ from backend.app.db.session import AsyncSessionLocal
 from backend.app.schemas import CorrectionOut, ReportOut
 
 router = APIRouter()
+logger = structlog.get_logger(__name__)
 
 
 @router.websocket("/ws/practice/{session_id}")
@@ -48,6 +50,24 @@ async def practice_ws(websocket: WebSocket, session_id: str, token: str | None =
             return
 
 
+async def _open_provider(realtime: BailianRealtimeClient) -> RealtimeSession:
+    """Open the provider relay, degrading to the deterministic fallback on failure.
+
+    The gateway already accepted the client WebSocket before any provider
+    connection is attempted. If a credential is configured but invalid or the
+    provider is unreachable, ``open_session`` raises after acceptance (e.g.
+    ``websockets`` raises ``InvalidStatus`` on HTTP 401). Letting that propagate
+    would kill the relay, the client would reconnect, and the cycle would repeat
+    so the practice room records zero turns forever. Instead we log one warning
+    and serve the fallback relay for the rest of the session.
+    """
+    try:
+        return await realtime.open_session()
+    except Exception as exc:  # noqa: BLE001 - any connect/start failure degrades to fallback
+        logger.warning("provider realtime connection failed, using fallback", error=str(exc))
+        return FallbackRealtimeSession()
+
+
 async def _serve_session(websocket: WebSocket, db: AsyncSession, user: User, session: PracticeSession) -> None:
     realtime = BailianRealtimeClient()
     provider: RealtimeSession | None = None
@@ -65,7 +85,7 @@ async def _serve_session(websocket: WebSocket, db: AsyncSession, user: User, ses
                 # mic open this fires ~10x/second so committing here would create
                 # roughly ten full turns per second.
                 if provider is None:
-                    provider = await realtime.open_session()
+                    provider = await _open_provider(realtime)
                 audio_payload = payload.get("audio")
                 if isinstance(audio_payload, str) and audio_payload:
                     await provider.append_audio(audio_payload)
@@ -78,7 +98,7 @@ async def _serve_session(websocket: WebSocket, db: AsyncSession, user: User, ses
                 # stream its events, and persist exactly one ConversationTurn plus
                 # correction for the utterance.
                 if provider is None:
-                    provider = await realtime.open_session()
+                    provider = await _open_provider(realtime)
                 text_payload = payload.get("text")
                 if isinstance(text_payload, str) and text_payload:
                     pending_text = text_payload

@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import os
+from typing import Any
 
 DEFAULT_TEST_DATABASE_URL = "sqlite:///./test_fluentpal.db"
 os.environ.setdefault("DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
@@ -157,6 +158,40 @@ def test_ws_append_without_commit_records_no_turn() -> None:
             assert ws.receive_json()["type"] == "session.ended"
         assert _turn_count(session_id, "user") == 0
         assert _turn_count(session_id, "ai") == 0
+
+
+def test_ws_falls_back_when_provider_connection_fails(monkeypatch: Any) -> None:
+    """A configured-but-invalid provider must degrade to the fallback relay."""
+    import backend.app.ai.realtime as realtime_module
+
+    async def boom(self: object) -> object:
+        raise RuntimeError("HTTP 401 from provider")
+
+    # A configured-but-invalid key makes open_session raise after WS acceptance.
+    monkeypatch.setattr(realtime_module.BailianRealtimeClient, "open_session", boom)
+
+    with make_client() as client:
+        token = auth_token(client)
+        headers = {"Authorization": f"Bearer {token}"}
+        session_id = _create_session(client, headers)
+        audio_chunk = base64.b64encode(b"\x00\x00" * 16).decode("ascii")
+        with client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws:
+            assert ws.receive_json()["type"] == "session.ready"
+            ws.send_json({"type": "audio.append", "payload": {"text": "Hello.", "audio": audio_chunk}})
+            ws.send_json({"type": "audio.commit", "payload": {"text": "Hello."}})
+            received: list[dict[str, object]] = []
+            while True:
+                message = ws.receive_json()
+                received.append(message)
+                if message["type"] == "correction.card":
+                    break
+            types = [message["type"] for message in received]
+            # The fallback relay still produces the full event contract.
+            assert "ai.text.delta" in types
+            assert "ai.audio.delta" in types
+            ws.send_json({"type": "end", "payload": {}})
+            assert ws.receive_json()["type"] == "session.ended"
+        assert _turn_count(session_id, "user") == 1
 
 
 def test_ws_barge_in_records_interruption() -> None:
