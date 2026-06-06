@@ -37,6 +37,12 @@ pnpm install
 python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 ```
 
+Run local PostgreSQL and Redis:
+
+```bash
+docker compose -f infra/docker-compose.yml up postgres redis
+```
+
 Provision the database schema with Alembic migrations:
 
 ```bash
@@ -59,12 +65,6 @@ Run frontend:
 
 ```bash
 pnpm --dir frontend dev
-```
-
-Run local PostgreSQL and Redis:
-
-```bash
-docker compose -f infra/docker-compose.yml up postgres redis
 ```
 
 Run the full local app with Docker Compose:
@@ -98,6 +98,12 @@ ruff check backend
 black --check backend
 mypy backend --config-file backend/pyproject.toml
 python -m pytest backend/app/tests -q
+```
+
+Backend pytest requires a PostgreSQL test database. The default is `postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal_test`, which Docker Compose creates on first PostgreSQL volume initialization. If you reuse an older local volume, create it once with:
+
+```bash
+docker compose -f infra/docker-compose.yml exec postgres createdb -U fluentpal fluentpal_test
 ```
 
 ## Dependency And Originality Notes
