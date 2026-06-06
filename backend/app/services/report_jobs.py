@@ -22,6 +22,7 @@ record instead of inserting a new one.
 from __future__ import annotations
 
 import asyncio
+import logging
 from importlib import import_module
 from typing import Any
 
@@ -43,9 +44,15 @@ from backend.app.db.models import (
 )
 from backend.app.db.session import AsyncSessionLocal
 
+logger = logging.getLogger("backend.app.services.report_jobs")
+
 STATUS_PENDING = "pending"
 STATUS_READY = "ready"
 STATUS_FAILED = "failed"
+
+# Marker recorded on the report when a configured queue is unreachable and the
+# job falls back to in-process generation, so operators can audit the outage.
+DEGRADED_ENQUEUE_NOTE = "degraded: queue unreachable, ran report locally"
 
 
 def _redis_enabled(settings: Settings) -> bool:
@@ -124,9 +131,21 @@ async def queue_report(db: AsyncSession, session: PracticeSession, user_id: str)
             client = _redis_client(settings)
             client.rpush(settings.report_queue_name, session_id)
             return report
-        except Exception:
-            # Fall through to local execution when the queue is unreachable.
-            pass
+        except Exception as exc:  # noqa: BLE001 - degrade to local run, never drop the report
+            # A configured queue is unreachable. Do not fail silently: emit one
+            # structured warning so operators can see the outage, and record an
+            # audit marker on the report row before degrading to local
+            # generation (which keeps the user-facing flow alive).
+            logger.warning(
+                "report_enqueue_failed: queue unreachable, degrading to local run",
+                extra={
+                    "degraded": True,
+                    "session_id": session_id,
+                    "queue": settings.report_queue_name,
+                    "error_class": type(exc).__name__,
+                },
+            )
+            await _mark_enqueue_degraded(db, session_id)
 
     # Local fallback: run the analysis synchronously in-process. The pending row
     # is already committed above, so the worker reads a consistent snapshot and
@@ -134,6 +153,22 @@ async def queue_report(db: AsyncSession, session: PracticeSession, user_id: str)
     await run_report_job(session_id)
     await db.refresh(report)
     return report
+
+
+async def _mark_enqueue_degraded(db: AsyncSession, session_id: str) -> None:
+    """Persist an audit marker noting the report ran via the degraded local path.
+
+    Best-effort: the operational signal is the structured warning above, so a
+    failure to write the marker must never break the user-facing flow.
+    """
+
+    try:
+        report = (await db.execute(select(SessionReport).where(SessionReport.session_id == session_id))).scalars().first()
+        if report is not None and report.status == STATUS_PENDING:
+            report.error = DEGRADED_ENQUEUE_NOTE
+            await db.commit()
+    except Exception:  # noqa: BLE001 - marker is advisory only
+        await db.rollback()
 
 
 async def _collect_analysis_input(db: AsyncSession, session_id: str) -> dict[str, Any]:

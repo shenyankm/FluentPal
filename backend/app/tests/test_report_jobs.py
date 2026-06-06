@@ -1,6 +1,7 @@
 import asyncio
 from typing import Any
 
+import pytest
 from backend.app.db.models import SessionReport
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.services import report_jobs
@@ -207,6 +208,140 @@ def test_failed_job_stops_after_max_attempts(monkeypatch: Any) -> None:
         assert asyncio.run(_count_reports(session_id)) == 1
 
 
+def test_enqueue_failure_logs_warning_and_degrades_to_local(monkeypatch: Any, caplog: Any) -> None:
+    """A queue outage must surface a structured warning, not fail silently.
+
+    When the worker/Redis path is configured but ``rpush`` raises, the service
+    logs one ``degraded=true`` warning (with the exception class) and still
+    produces a ready report via the in-process fallback.
+    """
+    monkeypatch.setattr(report_jobs, "_redis_enabled", lambda settings: True)
+
+    class BrokenRedis:
+        def rpush(self, name: str, value: str) -> int:
+            raise ConnectionError("redis down")
+
+    monkeypatch.setattr(report_jobs, "_redis_client", lambda settings: BrokenRedis())
+
+    import logging
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        with caplog.at_level(logging.WARNING, logger="backend.app.services.report_jobs"):
+            response = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+
+        assert response.status_code == 200, response.text
+        # User-facing flow stays alive: the local fallback completed the report.
+        assert response.json()["data"]["status"] == "ready"
+
+        warnings = [record for record in caplog.records if record.name == "backend.app.services.report_jobs" and record.levelno == logging.WARNING]
+        assert len(warnings) == 1, "exactly one degraded warning expected"
+        record = warnings[0]
+        assert getattr(record, "degraded", None) is True
+        assert getattr(record, "error_class", None) == "ConnectionError"
+        assert getattr(record, "session_id", None) == session_id
+
+
+def test_load_or_create_report_returns_existing_on_integrity_error(monkeypatch: Any) -> None:
+    """The worker's report creation must survive a concurrent unique-constraint hit.
+
+    Models the lost-insert race deterministically: a racing writer commits the
+    pending row first, so ``_load_or_create_report`` first observes *no* row,
+    attempts its own insert, and the unique ``session_id`` constraint raises
+    :class:`IntegrityError` on commit. The method must roll back and re-read the
+    row the other writer committed instead of propagating the error.
+
+    To stay single-writer-safe on sqlite, the racing row is inserted up front in
+    its own committed session, and the in-method ``SELECT`` is patched to miss
+    exactly once so the insert path runs against an already-present row.
+    """
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        # The racing writer wins: the pending row already exists and is durable.
+        user_id = asyncio.run(_session_user_id(session_id))
+        asyncio.run(_insert_pending_report_sync(session_id, user_id))
+        assert asyncio.run(_count_reports(session_id)) == 1
+
+        async def _conflict() -> SessionReport | None:
+            async with AsyncSessionLocal() as db:
+                session = await db.get(report_jobs.PracticeSession, session_id)
+                assert session is not None
+
+                # Force the initial lookup to miss so the method takes its insert
+                # branch; the second SELECT (the post-conflict re-read) must hit.
+                real_execute = db.execute
+                state = {"first": True}
+
+                async def _execute(statement: Any, *args: Any, **kwargs: Any) -> Any:
+                    result = await real_execute(statement, *args, **kwargs)
+                    if state["first"] and "session_reports" in str(statement).lower():
+                        state["first"] = False
+
+                        class _Empty:
+                            def scalars(self_inner) -> Any:
+                                class _S:
+                                    def first(self_s) -> None:
+                                        return None
+
+                                return _S()
+
+                        return _Empty()
+                    return result
+
+                monkeypatch.setattr(db, "execute", _execute)
+                return await report_jobs._load_or_create_report(db, session)
+
+        report = asyncio.run(_conflict())
+        assert report is not None
+        assert report.session_id == session_id
+        assert report.status == "pending"
+        # No duplicate row was created by the conflict path.
+        assert asyncio.run(_count_reports(session_id)) == 1
+
+
+def test_load_or_create_report_reraises_when_row_absent_after_conflict(monkeypatch: Any) -> None:
+    """If a conflict fires but no row is found on re-read, the error propagates.
+
+    This guards the defensive branch: an :class:`IntegrityError` with no
+    surviving row is a genuine failure and must not be swallowed.
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+
+        async def _conflict() -> SessionReport | None:
+            async with AsyncSessionLocal() as db:
+                session = await db.get(report_jobs.PracticeSession, session_id)
+                assert session is not None
+
+                async def _commit_conflict() -> None:
+                    raise IntegrityError("INSERT", {}, Exception("unique"))
+
+                # Both the initial lookup and the re-read return no row.
+                async def _execute(statement: Any, *args: Any, **kwargs: Any) -> Any:
+                    class _Empty:
+                        def scalars(self_inner) -> Any:
+                            class _S:
+                                def first(self_s) -> None:
+                                    return None
+
+                            return _S()
+
+                    return _Empty()
+
+                monkeypatch.setattr(db, "commit", _commit_conflict)
+                monkeypatch.setattr(db, "execute", _execute)
+                return await report_jobs._load_or_create_report(db, session)
+
+        with pytest.raises(IntegrityError):
+            asyncio.run(_conflict())
+
+
 class _NoOpRedis:
     def rpush(self, name: str, value: str) -> int:
         return 1
@@ -235,3 +370,28 @@ async def _count_reports(session_id: str) -> int:
     async with AsyncSessionLocal() as db:
         value = await db.scalar(select(func.count()).select_from(SessionReport).where(SessionReport.session_id == session_id))
         return int(value or 0)
+
+
+async def _session_user_id(session_id: str) -> str:
+    async with AsyncSessionLocal() as db:
+        session = await db.get(report_jobs.PracticeSession, session_id)
+        assert session is not None
+        return str(session.user_id)
+
+
+async def _insert_pending_report_sync(session_id: str, user_id: str) -> None:
+    """Insert a pending report from an independent session (the racing writer)."""
+    async with AsyncSessionLocal() as db:
+        db.add(
+            SessionReport(
+                user_id=user_id,
+                session_id=session_id,
+                status="pending",
+                overall_score=0.0,
+                cefr_estimate="",
+                dimension_scores={},
+                summary_zh="",
+                summary_en="",
+            )
+        )
+        await db.commit()

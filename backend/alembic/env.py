@@ -6,7 +6,11 @@ from backend.app.db.models import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # ``disable_existing_loggers`` defaults to ``True``, which would silence every
+    # logger created before migrations run (e.g. on app startup). That would mute
+    # operational warnings such as the report-queue outage signal, so keep
+    # already-configured loggers alive.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
