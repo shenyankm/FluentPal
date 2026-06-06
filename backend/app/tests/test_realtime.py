@@ -170,7 +170,9 @@ def test_ws_falls_back_when_provider_connection_fails(monkeypatch: Any) -> None:
     # A configured-but-invalid key makes open_session raise after WS acceptance.
     monkeypatch.setattr(realtime_module.BailianRealtimeClient, "open_session", boom)
 
-    with make_client() as client:
+    from structlog.testing import capture_logs
+
+    with make_client() as client, capture_logs() as logs:
         token = auth_token(client)
         headers = {"Authorization": f"Bearer {token}"}
         session_id = _create_session(client, headers)
@@ -192,6 +194,10 @@ def test_ws_falls_back_when_provider_connection_fails(monkeypatch: Any) -> None:
             ws.send_json({"type": "end", "payload": {}})
             assert ws.receive_json()["type"] == "session.ended"
         assert _turn_count(session_id, "user") == 1
+
+    # Exactly one warning is logged for the degraded provider connection.
+    fallback_warnings = [log for log in logs if log.get("event") == "provider realtime connection failed, using fallback" and log.get("log_level") == "warning"]
+    assert len(fallback_warnings) == 1
 
 
 def test_ws_barge_in_records_interruption() -> None:
