@@ -65,7 +65,8 @@ describe("ScenarioDetail", () => {
     expect(screen.getByTestId("scenario-detail-loading")).toBeTruthy();
   });
 
-  it("renders scenario goals, phrases, rubric, and a start-practice link", async () => {
+  it("renders scenario goals, phrases, rubric, and a start-practice link without a non-native button error", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     mockScenario.mockResolvedValueOnce(scenarioFixture);
     mockPhrases.mockResolvedValueOnce([
       { id: "phrase-1", scenario_id: "scenario-1", text: "Could you elaborate?", translation: "你能详细说说吗？", usage_note: "Follow-up", tags: ["follow-up"] },
@@ -82,6 +83,13 @@ describe("ScenarioDetail", () => {
 
     const startLink = screen.getByRole("link", { name: /start practice/i });
     expect(startLink.getAttribute("href")).toBe("/practice/new?scenario=scenario-1");
+
+    const nonNativeButtonError = consoleError.mock.calls.some((args) =>
+      args.some((arg) => typeof arg === "string" && arg.includes("expected a native <button>")),
+    );
+    expect(nonNativeButtonError).toBe(false);
+
+    consoleError.mockRestore();
   });
 
   it("shows a not-found state for missing scenarios", async () => {

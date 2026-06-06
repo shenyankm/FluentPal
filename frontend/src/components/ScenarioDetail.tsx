@@ -6,10 +6,11 @@ import { ArrowLeft, ArrowRight, ClipboardCheck, MessageSquare, Sparkles, Target,
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { scenario as fetchScenario, scenarioPhrases, scenarioRubric } from "@/lib/api";
 import type { Scenario, ScenarioPhrase, ScenarioRubric } from "@/types/api";
 
@@ -75,10 +76,10 @@ export function ScenarioDetail({ scenarioId }: { scenarioId: string }) {
         <AlertTitle>{t("scenarios.detail.notFound.title")}</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-3">
           <span>{t("scenarios.detail.notFound.description")}</span>
-          <Button variant="outline" render={<Link href="/scenarios" />}>
+          <Link className={cn(buttonVariants({ variant: "outline" }))} href="/scenarios">
             <ArrowLeft data-icon="inline-start" />
             {t("scenarios.detail.back")}
-          </Button>
+          </Link>
         </AlertDescription>
       </Alert>
     );
@@ -90,10 +91,10 @@ export function ScenarioDetail({ scenarioId }: { scenarioId: string }) {
         <Target />
         <AlertTitle>{t("scenarios.detail.loadError")}</AlertTitle>
         <AlertDescription className="flex flex-col items-start gap-3">
-          <Button variant="outline" render={<Link href="/scenarios" />}>
+          <Link className={cn(buttonVariants({ variant: "outline" }))} href="/scenarios">
             <ArrowLeft data-icon="inline-start" />
             {t("scenarios.detail.back")}
-          </Button>
+          </Link>
         </AlertDescription>
       </Alert>
     );
@@ -127,10 +128,13 @@ export function ScenarioDetail({ scenarioId }: { scenarioId: string }) {
               <span className="font-medium">{scenario.user_role}</span>
             </div>
           </div>
-          <Button render={<Link href={`/practice/new?scenario=${encodeURIComponent(scenario.id)}`} />}>
+          <Link
+            className={cn(buttonVariants())}
+            href={`/practice/new?scenario=${encodeURIComponent(scenario.id)}`}
+          >
             {t("scenarios.startPractice")}
             <ArrowRight data-icon="inline-end" />
-          </Button>
+          </Link>
         </CardContent>
       </Card>
 
