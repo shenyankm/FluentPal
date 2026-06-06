@@ -92,7 +92,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
-            <Button disabled={loading} className="w-full" size="lg">
+            <Button type="submit" disabled={loading} className="w-full" size="lg">
               {mode === "login" ? (
                 <LogIn data-icon="inline-start" />
               ) : (

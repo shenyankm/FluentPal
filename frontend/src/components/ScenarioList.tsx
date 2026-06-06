@@ -17,7 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useI18n } from "@/i18n";
-import { createSession, scenarios } from "@/lib/api";
+import { createSession, defaultSessionConfig, scenarios } from "@/lib/api";
 import type { Scenario } from "@/types/api";
 
 type ScenarioError = { message: string } | { key: "scenarios.errorFallback" };
@@ -67,7 +67,7 @@ export function ScenarioList() {
       router.push("/practice/demo-session");
       return;
     }
-    const data = await createSession(scenario);
+    const data = await createSession(scenario.id, defaultSessionConfig(scenario));
     router.push(`/practice/${data.session.id}`);
   }
 

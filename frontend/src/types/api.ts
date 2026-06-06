@@ -5,6 +5,14 @@ export type ApiEnvelope<T> = {
   trace_id?: string | null;
 };
 
+export type User = {
+  id: string;
+  email: string;
+  display_name: string;
+  role: string;
+  status: string;
+};
+
 export type Scenario = {
   id: string;
   category_id: string | null;

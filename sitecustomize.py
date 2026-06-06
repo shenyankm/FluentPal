@@ -1,0 +1,3 @@
+from backend.app.core.event_loop import configure_windows_event_loop_policy
+
+configure_windows_event_loop_policy()

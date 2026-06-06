@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db.models.common import TimestampMixin, new_id
@@ -43,6 +43,7 @@ class ModelConfig(Base, TimestampMixin):
 
 class ModelCallLog(Base, TimestampMixin):
     __tablename__ = "model_call_logs"
+    __table_args__ = (Index("ix_model_call_logs_created_at", "created_at"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
