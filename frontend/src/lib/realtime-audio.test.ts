@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AudioPlaybackQueue, SilenceCommitDetector, floatTo16BitPcmBase64, frameRms, pcm16Base64ToFloat32 } from "@/lib/realtime-audio";
+import {
+  AudioPlaybackQueue,
+  SilenceCommitDetector,
+  floatTo16BitPcmBase64,
+  frameRms,
+  pcm16Base64ToFloat32,
+} from "@/lib/realtime-audio";
 
 describe("frameRms", () => {
   it("is zero for silence and positive for signal", () => {
@@ -16,7 +22,11 @@ describe("SilenceCommitDetector", () => {
 
   it("commits after silenceMs of quiet following speech", () => {
     // frameMs=100, silenceMs=800 => commit on the 8th consecutive quiet frame.
-    const detector = new SilenceCommitDetector({ frameMs: 100, silenceMs: 800, speechThreshold: 0.01 });
+    const detector = new SilenceCommitDetector({
+      frameMs: 100,
+      silenceMs: 800,
+      speechThreshold: 0.01,
+    });
     expect(detector.observe(loud)).toBe(false);
     let committed = false;
     for (let i = 0; i < 7; i += 1) {
@@ -72,7 +82,10 @@ describe("pcm conversion", () => {
 
 class FakeBuffer {
   private readonly channel: Float32Array;
-  constructor(public readonly length: number, public readonly sampleRate: number) {
+  constructor(
+    public readonly length: number,
+    public readonly sampleRate: number,
+  ) {
     this.channel = new Float32Array(length);
   }
   get duration(): number {

@@ -36,7 +36,12 @@ import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { endSession, getToken, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
-import { AudioPlaybackQueue, SilenceCommitDetector, floatTo16BitPcmBase64, frameRms } from "@/lib/realtime-audio";
+import {
+  AudioPlaybackQueue,
+  SilenceCommitDetector,
+  floatTo16BitPcmBase64,
+  frameRms,
+} from "@/lib/realtime-audio";
 import { cn } from "@/lib/utils";
 import type { Correction, Report } from "@/types/api";
 
@@ -109,13 +114,28 @@ export function PracticeRoom() {
     if (data.type === "session.ready") {
       const resumed = Boolean(data.payload.resumed);
       setStatusKey(resumed ? "practiceRoom.status.resumed" : "practiceRoom.status.connected");
-      setMessages((current) => [...current, { speaker: "system", text: "", textKey: resumed ? "practiceRoom.system.sessionResumed" : "practiceRoom.system.realtimeReady" }]);
+      setMessages((current) => [
+        ...current,
+        {
+          speaker: "system",
+          text: "",
+          textKey: resumed
+            ? "practiceRoom.system.sessionResumed"
+            : "practiceRoom.system.realtimeReady",
+        },
+      ]);
     }
     if (data.type === "input.transcript.delta") {
-      setMessages((current) => [...current, { speaker: "user", text: String(data.payload.text ?? "") }]);
+      setMessages((current) => [
+        ...current,
+        { speaker: "user", text: String(data.payload.text ?? "") },
+      ]);
     }
     if (data.type === "ai.text.delta") {
-      setMessages((current) => [...current, { speaker: "ai", text: String(data.payload.text ?? "") }]);
+      setMessages((current) => [
+        ...current,
+        { speaker: "ai", text: String(data.payload.text ?? "") },
+      ]);
     }
     if (data.type === "ai.audio.delta") {
       const audio = String(data.payload.audio ?? "");
@@ -154,7 +174,10 @@ export function PracticeRoom() {
       }
       reconnectAttempts.current += 1;
       setStatusKey("practiceRoom.status.reconnecting");
-      setMessages((current) => [...current, { speaker: "system", text: "", textKey: "practiceRoom.system.reconnecting" }]);
+      setMessages((current) => [
+        ...current,
+        { speaker: "system", text: "", textKey: "practiceRoom.system.reconnecting" },
+      ]);
       const delay = Math.min(4000, 500 * 2 ** (reconnectAttempts.current - 1));
       reconnectTimer.current = setTimeout(() => openSocket(token), delay);
     };
@@ -252,7 +275,10 @@ export function PracticeRoom() {
       processorOptions: { frameSize: Math.round(CAPTURE_SAMPLE_RATE * 0.1) },
     });
     // Track per-frame loudness so we can commit on a natural pause in speech.
-    silenceDetector.current = new SilenceCommitDetector({ frameMs: CAPTURE_FRAME_MS, silenceMs: SILENCE_COMMIT_MS });
+    silenceDetector.current = new SilenceCommitDetector({
+      frameMs: CAPTURE_FRAME_MS,
+      silenceMs: SILENCE_COMMIT_MS,
+    });
     node.port.onmessage = (event) => {
       if (socket.current?.readyState !== WebSocket.OPEN) {
         return;
@@ -474,7 +500,6 @@ export function PracticeRoom() {
               {streaming ? t("practiceRoom.actions.stopMic") : t("practiceRoom.actions.streamMic")}
             </Button>
             <Button onClick={bargeIn} variant="outline">
-
               <Pause data-icon="inline-start" />
               {t("practiceRoom.actions.bargeIn")}
             </Button>
