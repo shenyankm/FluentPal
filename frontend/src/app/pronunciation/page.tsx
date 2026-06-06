@@ -17,6 +17,14 @@ export default function PronunciationPage() {
   const [text, setText] = useState("I am working on improving my spoken English.");
   const [score, setScore] = useState<Record<string, number | string> | null>(null);
 
+  function formatRatio(value: number | string | undefined): string {
+    const ratio = Number(value);
+    if (!Number.isFinite(ratio)) {
+      return String(value ?? "");
+    }
+    return `${Math.round(ratio * 100)}%`;
+  }
+
   async function assess() {
     setScore(
       await apiFetch("/api/v1/pronunciation/assess", {
@@ -73,7 +81,7 @@ export default function PronunciationPage() {
           />
           <MetricCard
             label={t("pronunciation.metric.pause.label")}
-            value={String(score.pause_ratio)}
+            value={formatRatio(score.pause_ratio)}
             detail={t("pronunciation.metric.pause.detail")}
             icon={PauseCircle}
             accent="neutral"
