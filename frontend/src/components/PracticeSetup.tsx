@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Play, Settings2 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -38,6 +38,8 @@ function toError(err: unknown): SetupError {
 
 export function PracticeSetup() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedScenario = searchParams.get("scenario");
   const { t } = useI18n();
 
   const fallbackScenarios = useMemo<Scenario[]>(
@@ -92,11 +94,16 @@ export function PracticeSetup() {
       .then((list) => {
         setItems(list);
         if (list.length > 0) {
-          applyDefaults(list[0]);
+          const deepLinked = requestedScenario
+            ? list.find(
+                (scenario) => scenario.id === requestedScenario || scenario.slug === requestedScenario,
+              )
+            : undefined;
+          applyDefaults(deepLinked ?? list[0]);
         }
       })
       .catch((err) => setLoadError(toError(err)));
-  }, []);
+  }, [requestedScenario]);
 
   // Seed the form from the demo fallback until the API responds.
   useEffect(() => {

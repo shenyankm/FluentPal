@@ -9,9 +9,11 @@ import { createSession, scenarios } from "@/lib/api";
 import type { Scenario } from "@/types/api";
 
 const push = vi.fn();
+let searchParams = new URLSearchParams();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
+  useSearchParams: () => searchParams,
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -59,6 +61,7 @@ describe("PracticeSetup", () => {
     push.mockReset();
     mockScenarios.mockReset();
     mockCreateSession.mockReset();
+    searchParams = new URLSearchParams();
   });
 
   it("creates a configured backend session and opens its practice room", async () => {
@@ -92,6 +95,30 @@ describe("PracticeSetup", () => {
       learning_goals: ["stay concise", "ask clarifying questions"],
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/practice/session-9"));
+  });
+
+  it("seeds the deep-linked scenario instead of the first one", async () => {
+    const second: Scenario = {
+      id: "scenario-2",
+      category_id: null,
+      slug: "salary-negotiation",
+      title: "Salary Negotiation",
+      description: "Negotiate an offer.",
+      level: "C1",
+      ai_role: "hiring manager",
+      user_role: "negotiator",
+      goals: ["anchor the range"],
+      opening_message: "Let's talk numbers.",
+      is_active: true,
+    };
+    mockScenarios.mockResolvedValueOnce([scenario, second]);
+    searchParams = new URLSearchParams({ scenario: "scenario-2" });
+
+    renderSetup();
+
+    const role = (await screen.findByLabelText("Your role")) as HTMLInputElement;
+    await waitFor(() => expect(role.value).toBe("negotiator"));
+    expect(role.value).not.toBe("candidate");
   });
 
   it("shows a validation error and skips session creation when the role is empty", async () => {
