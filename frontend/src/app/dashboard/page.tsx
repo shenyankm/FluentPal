@@ -66,10 +66,20 @@ export default function DashboardPage() {
     mistakesRes.loading ||
     vocabularyRes.loading;
 
+  // If any source errored we cannot distinguish a brand-new user from an
+  // outage, so the onboarding card must stay hidden and each errored section
+  // keeps showing its own error state.
+  const hasAnyError =
+    historyRes.error !== null ||
+    pathRes.error !== null ||
+    tasksRes.error !== null ||
+    mistakesRes.error !== null ||
+    vocabularyRes.error !== null;
+
   // A brand-new user has no data across every source (and none of them errored).
   const isNewUser =
     !anyLoading &&
-    historyRes.error === null &&
+    !hasAnyError &&
     sessions.length === 0 &&
     learningPaths.length === 0 &&
     reviewTasks.length === 0 &&

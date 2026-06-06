@@ -190,4 +190,28 @@ describe("DashboardPage", () => {
     await waitFor(() => expect(screen.getByText("I am happy")).toBeTruthy());
     expect(screen.getByText("concrete example")).toBeTruthy();
   });
+
+  it("does not show onboarding when a non-history source fails for a data-less user", async () => {
+    // Regression: an outage must not be mistaken for a brand-new user. Every
+    // source resolves empty except a non-history source (learning path), which
+    // fails. The onboarding card must stay hidden and the failed section keeps
+    // showing its own error state.
+    mockHistory.mockResolvedValue([]);
+    mockLearningPath.mockRejectedValue(new Error("learning_path_failed"));
+    mockDailyTasks.mockResolvedValue([]);
+    mockMistakes.mockResolvedValue([]);
+    mockVocabulary.mockResolvedValue([]);
+
+    renderDashboard();
+
+    // The failed learning-path section surfaces its own error state.
+    await waitFor(() =>
+      expect(
+        screen.getByText("Could not load this section. Other data is unaffected."),
+      ).toBeTruthy(),
+    );
+
+    // The onboarding card must NOT be shown because a source errored.
+    expect(screen.queryByText("Welcome to FluentPal")).toBeNull();
+  });
 });
