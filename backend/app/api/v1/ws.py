@@ -212,12 +212,29 @@ async def _reader_loop(relay: _Relay, turn_tasks: set[asyncio.Task[None]]) -> No
             # counted, then tear down.
             if turn_tasks:
                 await asyncio.gather(*turn_tasks, return_exceptions=True)
-            async with relay.db_lock:
-                session.status = "ended"
-                session.ended_at = utcnow()
-                report = await ensure_report(db, session, user)
-                add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
-                await db.commit()
+            session_id_for_log = session.id
+            try:
+                async with relay.db_lock:
+                    session.status = "ended"
+                    session.ended_at = utcnow()
+                    report = await ensure_report(db, session, user)
+                    add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
+                    await db.commit()
+            except Exception as exc:
+                # Roll back the failed end attempt. The rollback reverts the
+                # uncommitted status/ended_at changes and expires the session
+                # instance, leaving it un-ended so the learner can retry "end".
+                async with relay.db_lock:
+                    await db.rollback()
+                    await db.refresh(session)
+                    await db.refresh(user)
+                logger.warning(
+                    "practice.session.end_failed",
+                    session_id=session_id_for_log,
+                    error=type(exc).__name__,
+                )
+                await relay.emit({"type": "session.error", "payload": {"reason": "report_failed"}})
+                continue
             await relay.emit({"type": "session.ended", "payload": ReportOut.model_validate(report).model_dump(mode="json")})
             # Drain the sender so session.ended reaches the client before close.
             await relay.outbound.put(None)
