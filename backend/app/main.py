@@ -1,14 +1,13 @@
-import asyncio
-import sys
 from pathlib import Path
 from typing import Any
+
+from backend.app.core.event_loop import configure_windows_event_loop_policy
 
 # psycopg's async driver rejects the Windows-default ProactorEventLoop, so the
 # documented ``uvicorn backend.app.main:app`` command crashes at startup when
 # DATABASE_URL points at PostgreSQL. Select the selector loop policy before any
-# event loop is created. The hasattr guard keeps this safe on non-Windows.
-if sys.platform == "win32" and hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+# event loop is created via the shared helper, which no-ops on non-Windows.
+configure_windows_event_loop_policy()
 
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
