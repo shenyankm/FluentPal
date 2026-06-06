@@ -82,7 +82,9 @@ export async function scenarioPhrases(scenarioId: string): Promise<ScenarioPhras
 }
 
 export async function scenarioRubric(scenarioId: string): Promise<ScenarioRubric | null> {
-  return apiFetch<ScenarioRubric | null>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}/rubric`);
+  return apiFetch<ScenarioRubric | null>(
+    `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/rubric`,
+  );
 }
 
 export type PracticeSessionConfig = {

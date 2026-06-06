@@ -331,7 +331,8 @@ export const enMessages = {
   "scenarios.detail.description":
     "Review goals, target phrases, scoring rubric, and start a configured practice session.",
   "scenarios.detail.goals.title": "Goals",
-  "scenarios.detail.loadError": "Could not load this scenario. Check your connection or sign in again.",
+  "scenarios.detail.loadError":
+    "Could not load this scenario. Check your connection or sign in again.",
   "scenarios.detail.notFound.description":
     "This scenario is missing or no longer active. Pick another scenario from the library.",
   "scenarios.detail.notFound.title": "Scenario not found",

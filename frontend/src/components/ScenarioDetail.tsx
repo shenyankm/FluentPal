@@ -2,12 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ClipboardCheck, MessageSquare, Sparkles, Target, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ClipboardCheck,
+  MessageSquare,
+  Sparkles,
+  Target,
+  Users,
+} from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -18,7 +33,12 @@ type DetailState =
   | { status: "loading" }
   | { status: "not-found" }
   | { status: "error" }
-  | { status: "ready"; scenario: Scenario; phrases: ScenarioPhrase[]; rubric: ScenarioRubric | null };
+  | {
+      status: "ready";
+      scenario: Scenario;
+      phrases: ScenarioPhrase[];
+      rubric: ScenarioRubric | null;
+    };
 
 function isNotFound(error: unknown): boolean {
   const text = error instanceof Error ? error.message : String(error);
@@ -186,8 +206,12 @@ export function ScenarioDetail({ scenarioId }: { scenarioId: string }) {
               {phrases.map((phrase) => (
                 <li key={phrase.id} className="rounded-lg border bg-muted/35 p-3">
                   <p className="text-sm font-medium">{phrase.text}</p>
-                  {phrase.translation ? <p className="mt-1 text-sm text-muted-foreground">{phrase.translation}</p> : null}
-                  {phrase.usage_note ? <p className="mt-1 text-xs text-muted-foreground">{phrase.usage_note}</p> : null}
+                  {phrase.translation ? (
+                    <p className="mt-1 text-sm text-muted-foreground">{phrase.translation}</p>
+                  ) : null}
+                  {phrase.usage_note ? (
+                    <p className="mt-1 text-xs text-muted-foreground">{phrase.usage_note}</p>
+                  ) : null}
                   {phrase.tags.length > 0 ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {phrase.tags.map((tag) => (
@@ -215,7 +239,9 @@ export function ScenarioDetail({ scenarioId }: { scenarioId: string }) {
           {rubric ? (
             <div className="flex flex-col gap-1">
               <p className="text-sm font-medium">{rubric.title}</p>
-              {rubric.description ? <p className="text-sm text-muted-foreground">{rubric.description}</p> : null}
+              {rubric.description ? (
+                <p className="text-sm text-muted-foreground">{rubric.description}</p>
+              ) : null}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t("scenarios.detail.rubric.empty")}</p>

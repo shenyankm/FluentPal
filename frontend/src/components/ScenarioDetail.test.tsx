@@ -9,7 +9,9 @@ import { I18nProvider } from "@/i18n/provider";
 import { scenario, scenarioPhrases, scenarioRubric } from "@/lib/api";
 
 vi.mock("next/link", () => ({
-  default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>,
+  default: ({ children, href }: { children: ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -69,9 +71,20 @@ describe("ScenarioDetail", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     mockScenario.mockResolvedValueOnce(scenarioFixture);
     mockPhrases.mockResolvedValueOnce([
-      { id: "phrase-1", scenario_id: "scenario-1", text: "Could you elaborate?", translation: "你能详细说说吗？", usage_note: "Follow-up", tags: ["follow-up"] },
+      {
+        id: "phrase-1",
+        scenario_id: "scenario-1",
+        text: "Could you elaborate?",
+        translation: "你能详细说说吗？",
+        usage_note: "Follow-up",
+        tags: ["follow-up"],
+      },
     ]);
-    mockRubric.mockResolvedValueOnce({ id: "rubric-1", title: "Interview rubric", description: "Scores STAR structure." });
+    mockRubric.mockResolvedValueOnce({
+      id: "rubric-1",
+      title: "Interview rubric",
+      description: "Scores STAR structure.",
+    });
 
     renderDetail();
 
@@ -100,7 +113,9 @@ describe("ScenarioDetail", () => {
     renderDetail("missing");
 
     expect(await screen.findByText("Scenario not found")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /back to library/i }).getAttribute("href")).toBe("/scenarios");
+    expect(screen.getByRole("link", { name: /back to library/i }).getAttribute("href")).toBe(
+      "/scenarios",
+    );
   });
 
   it("shows an error state when the request fails for another reason", async () => {
