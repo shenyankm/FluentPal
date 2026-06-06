@@ -72,9 +72,13 @@ describe("AdminModelSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save model for report" }));
 
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(3));
-    expect(mockApiFetch).toHaveBeenNthCalledWith(2, "/api/v1/admin/settings?capability=report&model_name=qwen-plus", {
-      method: "PATCH",
-    });
+    expect(mockApiFetch).toHaveBeenNthCalledWith(
+      2,
+      "/api/v1/admin/settings?capability=report&model_name=qwen-plus",
+      {
+        method: "PATCH",
+      },
+    );
     expect((mockApiFetch.mock.calls[1][1] as RequestInit).body).toBeUndefined();
     expect(mockApiFetch.mock.calls[2][0]).toBe("/api/v1/admin/settings");
   });
@@ -86,7 +90,9 @@ describe("AdminModelSettings", () => {
 
     const modelInput = await screen.findByLabelText("Model name for report");
     fireEvent.change(modelInput, { target: { value: "   " } });
-    expect((screen.getByRole("button", { name: "Save model for report" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Save model for report" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(mockApiFetch).toHaveBeenCalledTimes(1);
   });
 });

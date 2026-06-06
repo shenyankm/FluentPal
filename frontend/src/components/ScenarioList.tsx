@@ -8,7 +8,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { useI18n } from "@/i18n";
 import { createSession, scenarios } from "@/lib/api";
 import type { Scenario } from "@/types/api";
@@ -33,7 +40,11 @@ export function ScenarioList() {
         level: "B1",
         ai_role: "HR interviewer",
         user_role: "candidate",
-        goals: [t("scenarios.demo.goal.questions"), t("scenarios.demo.goal.star"), t("scenarios.demo.goal.errors")],
+        goals: [
+          t("scenarios.demo.goal.questions"),
+          t("scenarios.demo.goal.star"),
+          t("scenarios.demo.goal.errors"),
+        ],
         opening_message: "Tell me about a time you solved a difficult problem.",
         is_active: true,
       },
@@ -46,7 +57,9 @@ export function ScenarioList() {
   const errorMessage = error ? ("message" in error ? error.message : t(error.key)) : null;
 
   useEffect(() => {
-    scenarios().then(setItems).catch((err) => setError(scenarioError(err)));
+    scenarios()
+      .then(setItems)
+      .catch((err) => setError(scenarioError(err)));
   }, []);
 
   async function start(scenario: Scenario) {
@@ -69,7 +82,9 @@ export function ScenarioList() {
       <div className="grid gap-4 md:grid-cols-3">
         {displayItems.map((scenario, index) => (
           <Card key={scenario.id} className="relative min-h-64 rounded-lg">
-            {index === 0 ? <BorderBeam size={120} duration={10} colorFrom="#22d3ee" colorTo="#0f766e" /> : null}
+            {index === 0 ? (
+              <BorderBeam size={120} duration={10} colorFrom="#22d3ee" colorTo="#0f766e" />
+            ) : null}
             <CardHeader>
               <div className="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary">
                 <BriefcaseBusiness />

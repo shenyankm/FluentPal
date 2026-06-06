@@ -10,6 +10,7 @@ pnpm test
 
 It runs:
 
+- `pnpm --dir frontend format:check`
 - `pnpm --dir frontend typecheck`
 - `pnpm --dir frontend lint`
 - `pnpm --dir frontend test`
@@ -19,19 +20,17 @@ It runs:
 - `mypy backend --config-file backend/pyproject.toml`
 - `python -m pytest backend/app/tests`
 
-Latest verified result from this grouped commit pass:
+Latest verified result from this frontend CI split pass:
 
+- Frontend Prettier check passed.
 - Frontend typecheck passed.
 - Frontend ESLint passed.
-- Frontend Vitest passed: 2 tests.
+- Frontend Vitest passed: 5 test files, 10 tests.
 - Frontend production build passed: 26 app routes generated.
 - Backend ruff passed.
 - Backend black check passed.
 - Backend mypy passed: 44 source files.
 - Backend pytest passed: 4 tests.
-- Docker Compose config validation passed.
-- `.env.example` sensitive fields were verified as placeholders.
-- `scripts/verify_external.py --target bailian` skipped safely when no local provider key was loaded.
 
 ## Backend Test Coverage
 

@@ -8,15 +8,27 @@ import { useI18n } from "@/i18n";
 
 export default function NewPracticePage() {
   const { t } = useI18n();
-  const setupItems = [t("practiceSetup.role"), t("practiceSetup.duration"), t("practiceSetup.correction"), t("practiceSetup.voice")];
+  const setupItems = [
+    t("practiceSetup.role"),
+    t("practiceSetup.duration"),
+    t("practiceSetup.correction"),
+    t("practiceSetup.voice"),
+  ];
 
   return (
     <AppShell>
-      <PageHeader titleKey="practiceSetup.title" descriptionKey="practiceSetup.description" showLiveBadge />
+      <PageHeader
+        titleKey="practiceSetup.title"
+        descriptionKey="practiceSetup.description"
+        showLiveBadge
+      />
       <Card className="rounded-lg">
         <CardContent className="grid gap-3 md:grid-cols-4">
           {setupItems.map((item) => (
-            <div key={item} className="flex items-center justify-between rounded-lg border bg-muted/35 p-3 text-sm">
+            <div
+              key={item}
+              className="flex items-center justify-between rounded-lg border bg-muted/35 p-3 text-sm"
+            >
               <span>{item}</span>
               <Badge variant="secondary">{t("common.default")}</Badge>
             </div>

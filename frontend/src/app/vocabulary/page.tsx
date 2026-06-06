@@ -13,7 +13,13 @@ import { Progress } from "@/components/ui/progress";
 import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
-type Vocab = { id: string; phrase: string; translation: string; example_sentence: string; mastery: number };
+type Vocab = {
+  id: string;
+  phrase: string;
+  translation: string;
+  example_sentence: string;
+  mastery: number;
+};
 
 export default function VocabularyPage() {
   const { t } = useI18n();
@@ -21,7 +27,9 @@ export default function VocabularyPage() {
   const [phrase, setPhrase] = useState("Let me give you a concrete example.");
 
   useEffect(() => {
-    apiFetch<Vocab[]>("/api/v1/vocabulary").then(setItems).catch(() => undefined);
+    apiFetch<Vocab[]>("/api/v1/vocabulary")
+      .then(setItems)
+      .catch(() => undefined);
   }, []);
 
   async function add() {
@@ -37,7 +45,11 @@ export default function VocabularyPage() {
           <FieldGroup className="md:grid md:grid-cols-[1fr_auto] md:items-end">
             <Field>
               <FieldLabel htmlFor="phrase">{t("vocabulary.phrase")}</FieldLabel>
-              <Input id="phrase" value={phrase} onChange={(event) => setPhrase(event.target.value)} />
+              <Input
+                id="phrase"
+                value={phrase}
+                onChange={(event) => setPhrase(event.target.value)}
+              />
             </Field>
             <Button onClick={() => void add()}>
               <Plus data-icon="inline-start" />
@@ -55,7 +67,9 @@ export default function VocabularyPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
-                <Badge variant="secondary">{t("vocabulary.mastery", { mastery: item.mastery })}</Badge>
+                <Badge variant="secondary">
+                  {t("vocabulary.mastery", { mastery: item.mastery })}
+                </Badge>
               </div>
               <Progress value={Math.min(100, item.mastery * 20)} />
             </CardContent>

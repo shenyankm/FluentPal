@@ -114,6 +114,7 @@ python -m pip install -r backend/requirements.txt -r backend/requirements-dev.tx
 | `lucide-react` | `0.468.0` |
 | `tailwindcss` | `4.3.0` |
 | `typescript` | `5.7.2` |
+| `prettier` | `3.8.3` |
 | `vitest` | `2.1.8` |
 
 新增或升级前端依赖时，必须同步更新锁文件，并在 README 的 dependency/originality section 中说明依赖用途和原创实现范围。
@@ -257,6 +258,7 @@ pnpm test
 该命令串联执行：
 
 ```bash
+pnpm --dir frontend format:check
 pnpm --dir frontend typecheck
 pnpm --dir frontend lint
 pnpm --dir frontend test
@@ -270,6 +272,7 @@ python -m pytest backend/app/tests
 局部验证可以使用根目录脚本：
 
 ```bash
+pnpm frontend:format:check
 pnpm frontend:typecheck
 pnpm frontend:lint
 pnpm frontend:test
@@ -293,6 +296,7 @@ python scripts/verify_external.py --target all
 GitHub Actions 使用与本地一致的版本约束：
 
 - 前端 job 通过 `.nvmrc` 设置 Node.js，并使用 `pnpm-lock.yaml` 安装依赖。
+- 前端 CI 拆分为 format、lint、typecheck、test、build matrix checks；format 使用 Prettier 校验前端格式，不改变业务代码。
 - 后端 job 通过 `.python-version` 设置 Python，并安装 `backend/requirements.txt`、`backend/requirements-dev.txt`。
 - 后端 CI 服务数据库使用 `postgres:16-alpine`。
 - 后端 CI 会执行 Alembic 迁移和 pytest。

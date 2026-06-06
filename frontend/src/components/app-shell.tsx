@@ -78,7 +78,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         } as CSSProperties
       }
     >
-      <Sidebar collapsible="icon" className="border-sidebar-border bg-sidebar text-sidebar-foreground">
+      <Sidebar
+        collapsible="icon"
+        className="border-sidebar-border bg-sidebar text-sidebar-foreground"
+      >
         <SidebarHeader className="gap-4 p-4">
           <Link href="/" className="flex min-w-0 items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-cyan-300/45 bg-cyan-300/10 text-cyan-200">
@@ -88,7 +91,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="hidden rounded-lg border border-sidebar-border bg-sidebar-accent/55 p-3 group-data-[collapsible=icon]:hidden md:block">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-sidebar-foreground/70">{t("appShell.interviewConfidence")}</span>
+              <span className="text-xs font-medium text-sidebar-foreground/70">
+                {t("appShell.interviewConfidence")}
+              </span>
               <Activity className="text-cyan-200" />
             </div>
             <div className="mt-4 flex items-center gap-4">
@@ -133,17 +138,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-2 text-cyan-100">
               <Flame />
               <span className="text-lg font-semibold">12</span>
-              <span className="text-xs text-sidebar-foreground/65">{t("appShell.dayStreak", { count: 12 })}</span>
+              <span className="text-xs text-sidebar-foreground/65">
+                {t("appShell.dayStreak", { count: 12 })}
+              </span>
             </div>
             <div className="mt-3 flex items-end gap-2">
               {[42, 68, 56, 62, 58, 74, 86].map((height, index) => (
-                <span key={index} className="w-full rounded-sm bg-cyan-300/75" style={{ height: `${height / 4}px` }} />
+                <span
+                  key={index}
+                  className="w-full rounded-sm bg-cyan-300/75"
+                  style={{ height: `${height / 4}px` }}
+                />
               ))}
             </div>
           </div>
           <Separator className="bg-sidebar-border" />
           <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-            <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold">AL</span>
+            <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold">
+              AL
+            </span>
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
               <p className="truncate text-sm font-medium">Alex Lee</p>
               <p className="truncate text-xs text-sidebar-foreground/60">alex.lee@fluentpal.ai</p>
@@ -152,7 +165,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="relative min-w-0 overflow-hidden bg-background">
-        <Particles className="absolute inset-x-0 top-0 h-44 opacity-45 md:opacity-70" quantity={isMobile ? 18 : 42} staticity={70} color="#22d3ee" />
+        <Particles
+          className="absolute inset-x-0 top-0 h-44 opacity-45 md:opacity-70"
+          quantity={isMobile ? 18 : 42}
+          staticity={70}
+          color="#22d3ee"
+        />
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background/88 px-4 backdrop-blur-md">
           <SidebarTrigger />
           <div className="relative hidden w-full max-w-sm md:block">
@@ -173,7 +191,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
-        <main className="relative z-10 mx-auto flex w-full max-w-[1500px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="relative z-10 mx-auto flex w-full max-w-[1500px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );
@@ -202,13 +222,19 @@ export function PageHeader({
   const shouldShowLiveBadge = showLiveBadge ?? title?.toLowerCase().includes("practice") ?? false;
 
   return (
-    <header className={cn("flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)}>
+    <header
+      className={cn("flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)}
+    >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-normal text-foreground md:text-3xl">{resolvedTitle}</h1>
+          <h1 className="text-2xl font-semibold tracking-normal text-foreground md:text-3xl">
+            {resolvedTitle}
+          </h1>
           {shouldShowLiveBadge ? <Badge>{t("common.live")}</Badge> : null}
         </div>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{resolvedDescription}</p>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+          {resolvedDescription}
+        </p>
       </div>
       {action}
     </header>

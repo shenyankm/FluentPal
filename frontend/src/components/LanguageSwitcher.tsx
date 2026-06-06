@@ -2,12 +2,25 @@
 
 import { Globe2 } from "lucide-react";
 
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { isLocale, supportedLocales } from "@/i18n/config";
 import { useI18n } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
 
-export function LanguageSwitcher({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function LanguageSwitcher({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const { locale, setLocale, t } = useI18n();
 
   return (
@@ -19,7 +32,10 @@ export function LanguageSwitcher({ className, compact = false }: { className?: s
         }
       }}
     >
-      <SelectTrigger aria-label={t("common.selectLanguage")} className={cn(compact ? "w-[120px]" : "w-[168px]", "bg-card", className)}>
+      <SelectTrigger
+        aria-label={t("common.selectLanguage")}
+        className={cn(compact ? "w-[120px]" : "w-[168px]", "bg-card", className)}
+      >
         <Globe2 />
         <SelectValue />
       </SelectTrigger>

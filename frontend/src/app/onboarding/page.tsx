@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
@@ -88,9 +95,18 @@ export default function OnboardingPage() {
             </Field>
             <Field>
               <FieldLabel htmlFor="daily-minutes">{t("onboarding.dailyMinutes")}</FieldLabel>
-              <Input id="daily-minutes" type="number" value={dailyMinutesGoal} onChange={(event) => setDailyMinutesGoal(Number(event.target.value))} />
+              <Input
+                id="daily-minutes"
+                type="number"
+                value={dailyMinutesGoal}
+                onChange={(event) => setDailyMinutesGoal(Number(event.target.value))}
+              />
             </Field>
-            <Button className="md:col-span-3 md:w-fit" disabled={saving} onClick={() => void save()}>
+            <Button
+              className="md:col-span-3 md:w-fit"
+              disabled={saving}
+              onClick={() => void save()}
+            >
               {t("onboarding.save")}
               <ArrowRight data-icon="inline-end" />
             </Button>

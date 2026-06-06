@@ -1,7 +1,8 @@
 import type { Locale } from "@/i18n/config";
 
 export const enMessages = {
-  "admin.analytics.description": "Monitor users, sessions, corrections, reports, completion, and review activity.",
+  "admin.analytics.description":
+    "Monitor users, sessions, corrections, reports, completion, and review activity.",
   "admin.analytics.title": "Analytics",
   "admin.links.analytics": "Analytics",
   "admin.links.prompts": "Prompts",
@@ -16,9 +17,11 @@ export const enMessages = {
   "admin.metrics.prompts.label": "Prompts",
   "admin.metrics.scenarios.detail": "Seeded V1 scenes",
   "admin.metrics.scenarios.label": "Scenarios",
-  "admin.modelLogs.description": "Track provider, model, status, latency, request IDs, and failures.",
+  "admin.modelLogs.description":
+    "Track provider, model, status, latency, request IDs, and failures.",
   "admin.modelLogs.title": "Model logs",
-  "admin.overview.description": "Operate scenarios, prompts, rubrics, phrases, users, sessions, model logs, analytics, and settings.",
+  "admin.overview.description":
+    "Operate scenarios, prompts, rubrics, phrases, users, sessions, model logs, analytics, and settings.",
   "admin.overview.title": "Admin overview",
   "admin.phrases.description": "Maintain scenario phrases, translations, usage notes, and tags.",
   "admin.phrases.title": "Phrases",
@@ -29,7 +32,8 @@ export const enMessages = {
   "admin.resource.create": "Create",
   "admin.resource.createNewItem": "Create new item",
   "admin.resource.delete": "Delete",
-  "admin.resource.description": "Review current records and edit JSON payloads without changing backend contracts.",
+  "admin.resource.description":
+    "Review current records and edit JSON payloads without changing backend contracts.",
   "admin.resource.edit": "Edit",
   "admin.resource.editing": "Editing {id}",
   "admin.resource.failedToLoad": "Failed to load",
@@ -46,7 +50,8 @@ export const enMessages = {
   "admin.rubrics.title": "Rubrics",
   "admin.scenarios.description": "Create, edit, and deactivate speaking scenarios.",
   "admin.scenarios.title": "Scenarios",
-  "admin.sessions.description": "Inspect anonymized sessions, transcripts, reports, and model failures.",
+  "admin.sessions.description":
+    "Inspect anonymized sessions, transcripts, reports, and model failures.",
   "admin.sessions.title": "Session QA",
   "admin.settings.description": "Edit active model assignments for each capability.",
   "admin.settings.title": "System settings",
@@ -97,12 +102,14 @@ export const enMessages = {
   "auth.password": "Password",
   "auth.registerDescription": "Start with a focused English practice workspace.",
   "auth.signIn": "Sign in",
-  "auth.signInDescription": "Use the demo account or your own account to enter the practice workspace.",
+  "auth.signInDescription":
+    "Use the demo account or your own account to enter the practice workspace.",
   "auth.unknownFailure": "Authentication failed",
   "auth.welcomeBack": "Welcome back",
   "auth.working": "Working...",
   "dashboard.continuePlan": "Continue plan",
-  "dashboard.insight.description": "Your fluency improves when you speak at least 15 minutes per session.",
+  "dashboard.insight.description":
+    "Your fluency improves when you speak at least 15 minutes per session.",
   "dashboard.insight.fluency": "Fluency",
   "dashboard.insight.grammar": "Grammar",
   "dashboard.insight.title": "Insight",
@@ -115,7 +122,8 @@ export const enMessages = {
   "dashboard.metrics.tasks.label": "Tasks",
   "dashboard.metrics.today.detail": "Daily training target",
   "dashboard.metrics.today.label": "Today",
-  "dashboard.path.description": "Introductions, STAR answers, corrected sentence review, and follow-up drills.",
+  "dashboard.path.description":
+    "Introductions, STAR answers, corrected sentence review, and follow-up drills.",
   "dashboard.path.followUp": "Follow-up clarity",
   "dashboard.path.projectExample": "Project example",
   "dashboard.path.selfIntroduction": "Self introduction",
@@ -131,7 +139,8 @@ export const enMessages = {
   "dashboard.tabs.review": "Review queue",
   "dashboard.tabs.trend": "Score trend",
   "dashboard.title": "Learning dashboard",
-  "dashboard.description": "Daily speaking tasks, score trend, recommended scenarios, and review queue.",
+  "dashboard.description":
+    "Daily speaking tasks, score trend, recommended scenarios, and review queue.",
   "dashboard.trend.description": "Latest report scores across recent sessions.",
   "dashboard.trend.title": "Score trend",
   "history.columns.created": "Created",
@@ -145,26 +154,32 @@ export const enMessages = {
   "history.sessions.title": "Sessions",
   "history.title": "Practice history",
   "home.browseScenarios": "Browse scenarios",
-  "home.feature.learning.text": "Review mistakes, phrases, reports, pronunciation drills, and daily learning tasks.",
+  "home.feature.learning.text":
+    "Review mistakes, phrases, reports, pronunciation drills, and daily learning tasks.",
   "home.feature.learning.title": "Learning loop",
-  "home.feature.realtime.text": "Practice interviews, meetings, travel, ordering, and business calls with live voice turns.",
+  "home.feature.realtime.text":
+    "Practice interviews, meetings, travel, ordering, and business calls with live voice turns.",
   "home.feature.realtime.title": "Realtime speaking",
-  "home.feature.structured.text": "Get grammar, expression, pronunciation, fluency, and task-completion feedback after each turn.",
+  "home.feature.structured.text":
+    "Get grammar, expression, pronunciation, fluency, and task-completion feedback after each turn.",
   "home.feature.structured.title": "Structured correction",
-  "home.hero.description": "An AI English oral-practice coach for realistic scenario training, realtime conversation, pronunciation feedback, correction, reports, and review.",
+  "home.hero.description":
+    "An AI English oral-practice coach for realistic scenario training, realtime conversation, pronunciation feedback, correction, reports, and review.",
   "home.hero.title": "Practice English like the conversation is real.",
   "home.preview.correctionCard": "Correction card",
   "home.preview.description": "Live coach · B1 scenario",
   "home.preview.title": "Interview practice",
   "home.preview.userLabel": "User",
   "home.startDemo": "Start demo",
-  "mistakes.description": "Grammar, pronunciation, expression, vocabulary, and fluency issues saved from practice.",
+  "mistakes.description":
+    "Grammar, pronunciation, expression, vocabulary, and fluency issues saved from practice.",
   "mistakes.empty": "No mistakes saved yet.",
   "mistakes.title": "Mistake book",
   "onboarding.cardDescription": "These defaults can be changed later in profile and settings.",
   "onboarding.cardTitle": "Build your practice plan",
   "onboarding.dailyMinutes": "Daily minutes",
-  "onboarding.description": "Set your target level, scenarios, daily goal, native language, and accent preference.",
+  "onboarding.description":
+    "Set your target level, scenarios, daily goal, native language, and accent preference.",
   "onboarding.goal": "Goal",
   "onboarding.goal.interview": "Interview",
   "onboarding.goal.meeting": "Meeting",
@@ -182,7 +197,8 @@ export const enMessages = {
   "practiceRoom.corrections.empty": "No correction cards yet. Send a turn to generate one.",
   "practiceRoom.corrections.severity": "severity {severity}",
   "practiceRoom.corrections.title": "Correction cards",
-  "practiceRoom.interview.description": "Realtime transcript, voice stream, and after-turn correction loop.",
+  "practiceRoom.interview.description":
+    "Realtime transcript, voice stream, and after-turn correction loop.",
   "practiceRoom.interview.title": "Interview: Tell me about yourself",
   "practiceRoom.latestRecording": "Latest recording",
   "practiceRoom.metric.connection.detail": "WebSocket gateway with fallback",
@@ -206,21 +222,26 @@ export const enMessages = {
   "practiceRoom.status.recordingSaved": "Recording saved",
   "practiceRoom.system.connectReady": "Connect and start speaking when ready.",
   "practiceRoom.system.realtimeReady": "Realtime session is ready.",
-  "practiceRoom.turn.description": "Speak through the mic or type the turn manually for the same correction flow.",
-  "practiceRoom.turn.helper": "The demo fallback uses this text when the WebSocket is not connected.",
+  "practiceRoom.turn.description":
+    "Speak through the mic or type the turn manually for the same correction flow.",
+  "practiceRoom.turn.helper":
+    "The demo fallback uses this text when the WebSocket is not connected.",
   "practiceRoom.turn.label": "Speak or type a practice turn",
   "practiceRoom.turn.send": "Send turn",
   "practiceRoom.turn.title": "Practice turn",
   "practiceRoom.turnsCount": "{count} turns",
   "practiceSetup.correction": "Correction: after turn",
-  "practiceSetup.description": "Choose role, duration, difficulty, correction mode, and coach voice before starting.",
+  "practiceSetup.description":
+    "Choose role, duration, difficulty, correction mode, and coach voice before starting.",
   "practiceSetup.duration": "Duration: 10m",
   "practiceSetup.role": "Role: candidate",
   "practiceSetup.title": "Practice setup",
   "practiceSetup.voice": "Voice: default female",
-  "practiceSession.description": "Speak with the AI coach, watch subtitles, receive after-turn corrections, and end the session for a report.",
+  "practiceSession.description":
+    "Speak with the AI coach, watch subtitles, receive after-turn corrections, and end the session for a report.",
   "practiceSession.title": "Realtime practice room",
-  "profile.cardDescription": "Keep the practice coach aligned with your target level and work context.",
+  "profile.cardDescription":
+    "Keep the practice coach aligned with your target level and work context.",
   "profile.cardTitle": "Learner profile",
   "profile.description": "Learning level, goals, native language, industry, and accent preference.",
   "profile.industry": "Industry",
@@ -229,9 +250,11 @@ export const enMessages = {
   "profile.targetLevel": "Target level",
   "profile.title": "Profile",
   "pronunciation.assess": "Assess pronunciation",
-  "pronunciation.description": "Follow-up reading mode with speech rate, pause ratio, filler count, completeness, intelligibility, and score.",
+  "pronunciation.description":
+    "Follow-up reading mode with speech rate, pause ratio, filler count, completeness, intelligibility, and score.",
   "pronunciation.drill.description": "Use this sentence for a short pronunciation assessment.",
-  "pronunciation.drill.helper": "The current backend accepts text and metadata, so the UI keeps the same payload shape.",
+  "pronunciation.drill.helper":
+    "The current backend accepts text and metadata, so the UI keeps the same payload shape.",
   "pronunciation.drill.label": "Read aloud sentence",
   "pronunciation.drill.title": "Reading drill",
   "pronunciation.metric.fillers.detail": "Detected filler words",
@@ -243,7 +266,8 @@ export const enMessages = {
   "pronunciation.metric.score.detail": "Overall pronunciation",
   "pronunciation.metric.score.label": "Score",
   "pronunciation.title": "Pronunciation training",
-  "report.description": "Scores, CEFR estimate, transcript, top corrections, recommended phrases, and next actions.",
+  "report.description":
+    "Scores, CEFR estimate, transcript, top corrections, recommended phrases, and next actions.",
   "report.dimension.description": "Pronunciation, fluency, grammar, vocabulary, and interaction.",
   "report.dimension.fluency": "Fluency",
   "report.dimension.grammar": "Grammar",
@@ -277,17 +301,20 @@ export const enMessages = {
   "scenarios.demo.goal.questions": "answer behavioral questions",
   "scenarios.demo.goal.star": "use STAR structure",
   "scenarios.demo.title": "Behavioral Interview",
-  "scenarios.detail.description": "Review goals, target phrases, scoring rubric, and start a configured practice session.",
+  "scenarios.detail.description":
+    "Review goals, target phrases, scoring rubric, and start a configured practice session.",
   "scenarios.detail.title": "Scenario detail",
   "scenarios.errorFallback": "Using built-in demo scenarios",
-  "scenarios.library.description": "Choose interviews, ordering, meetings, business calls, travel, or everyday conversation practice.",
+  "scenarios.library.description":
+    "Choose interviews, ordering, meetings, business calls, travel, or everyday conversation practice.",
   "scenarios.library.title": "Scenario library",
   "scenarios.startPractice": "Start practice",
   "settings.cardDescription": "Configure correction behavior and recording preferences.",
   "settings.cardTitle": "Practice settings",
   "settings.coachVoice": "Coach voice",
   "settings.correctionMode": "Correction mode",
-  "settings.description": "Microphone test, privacy, audio saving, correction timing, account security, and UI language.",
+  "settings.description":
+    "Microphone test, privacy, audio saving, correction timing, account security, and UI language.",
   "settings.mode.afterSession": "after session",
   "settings.mode.afterTurn": "after turn",
   "settings.mode.liveLight": "live light",
@@ -334,7 +361,8 @@ export const zhMessages: Record<TranslationKey, string> = {
   "admin.metrics.scenarios.label": "场景",
   "admin.modelLogs.description": "跟踪供应商、模型、状态、延迟、请求 ID 和失败信息。",
   "admin.modelLogs.title": "模型日志",
-  "admin.overview.description": "运营场景、提示词、评分规则、短语、用户、练习、模型日志、分析和设置。",
+  "admin.overview.description":
+    "运营场景、提示词、评分规则、短语、用户、练习、模型日志、分析和设置。",
   "admin.overview.title": "管理概览",
   "admin.phrases.description": "维护场景短语、翻译、用法说明和标签。",
   "admin.phrases.title": "短语",
@@ -467,7 +495,8 @@ export const zhMessages: Record<TranslationKey, string> = {
   "home.feature.realtime.title": "实时口语",
   "home.feature.structured.text": "每轮后获得语法、表达、发音、流利度和任务完成度反馈。",
   "home.feature.structured.title": "结构化纠错",
-  "home.hero.description": "面向真实场景训练的 AI 英语口语教练，支持实时对话、发音反馈、纠错、报告和复习。",
+  "home.hero.description":
+    "面向真实场景训练的 AI 英语口语教练，支持实时对话、发音反馈、纠错、报告和复习。",
   "home.hero.title": "像真实对话一样练英语。",
   "home.preview.correctionCard": "纠错卡片",
   "home.preview.description": "实时教练 · B1 场景",

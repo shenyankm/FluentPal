@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
@@ -138,7 +145,9 @@ export function AdminModelSettings() {
                       />
                     </TableCell>
                     <TableCell>
-                      <Badge variant={row.enabled ? "secondary" : "outline"}>{row.enabled ? t("adminModel.enabled") : t("adminModel.disabled")}</Badge>
+                      <Badge variant={row.enabled ? "secondary" : "outline"}>
+                        {row.enabled ? t("adminModel.enabled") : t("adminModel.disabled")}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <Button

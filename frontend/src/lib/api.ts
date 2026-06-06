@@ -43,7 +43,11 @@ export async function login(email: string, password: string): Promise<void> {
   setToken(data.access_token);
 }
 
-export async function register(email: string, password: string, displayName: string): Promise<void> {
+export async function register(
+  email: string,
+  password: string,
+  displayName: string,
+): Promise<void> {
   const data = await apiFetch<{ access_token: string }>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify({ email, password, display_name: displayName }),
@@ -55,7 +59,9 @@ export async function scenarios(): Promise<Scenario[]> {
   return apiFetch<Scenario[]>("/api/v1/scenarios");
 }
 
-export async function createSession(scenario: Scenario): Promise<{ session: PracticeSession; ws_url: string; client_session_token: string }> {
+export async function createSession(
+  scenario: Scenario,
+): Promise<{ session: PracticeSession; ws_url: string; client_session_token: string }> {
   return apiFetch("/api/v1/practice/sessions", {
     method: "POST",
     body: JSON.stringify({
@@ -87,7 +93,11 @@ export async function sessionAudioAssets(sessionId: string): Promise<AudioAsset[
   return apiFetch<AudioAsset[]>(`/api/v1/practice/sessions/${sessionId}/audio-assets`);
 }
 
-export async function uploadSessionAudio(sessionId: string, audio: Blob, durationSec: number): Promise<AudioAsset> {
+export async function uploadSessionAudio(
+  sessionId: string,
+  audio: Blob,
+  durationSec: number,
+): Promise<AudioAsset> {
   const form = new FormData();
   form.append("file", audio, "practice-turn.webm");
   form.append("duration_sec", String(durationSec));

@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useI18n } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 
@@ -63,7 +70,11 @@ export default function ProfilePage() {
             </Field>
             <Field>
               <FieldLabel htmlFor="industry">{t("profile.industry")}</FieldLabel>
-              <Input id="industry" value={industry} onChange={(event) => setIndustry(event.target.value)} />
+              <Input
+                id="industry"
+                value={industry}
+                onChange={(event) => setIndustry(event.target.value)}
+              />
             </Field>
             <Button onClick={() => void save()}>
               <Save data-icon="inline-start" />

@@ -42,25 +42,47 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <Card className="mx-auto max-w-md rounded-lg">
       <CardHeader>
-        <CardTitle>{mode === "login" ? t("auth.welcomeBack") : t("auth.createAccountTitle")}</CardTitle>
-        <CardDescription>{mode === "login" ? t("auth.loginDescription") : t("auth.registerDescription")}</CardDescription>
+        <CardTitle>
+          {mode === "login" ? t("auth.welcomeBack") : t("auth.createAccountTitle")}
+        </CardTitle>
+        <CardDescription>
+          {mode === "login" ? t("auth.loginDescription") : t("auth.registerDescription")}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit}>
           <FieldGroup>
-        {mode === "register" ? (
-          <Field>
-            <FieldLabel htmlFor="display-name">{t("auth.displayName")}</FieldLabel>
-            <Input id="display-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-          </Field>
-        ) : null}
+            {mode === "register" ? (
+              <Field>
+                <FieldLabel htmlFor="display-name">{t("auth.displayName")}</FieldLabel>
+                <Input
+                  id="display-name"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                />
+              </Field>
+            ) : null}
             <Field data-invalid={Boolean(error)}>
               <FieldLabel htmlFor="email">{t("auth.email")}</FieldLabel>
-              <Input id="email" value={email} onChange={(event) => setEmail(event.target.value)} type="email" required aria-invalid={Boolean(error)} />
+              <Input
+                id="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                type="email"
+                required
+                aria-invalid={Boolean(error)}
+              />
             </Field>
             <Field data-invalid={Boolean(error)}>
               <FieldLabel htmlFor="password">{t("auth.password")}</FieldLabel>
-              <Input id="password" value={password} onChange={(event) => setPassword(event.target.value)} type="password" required aria-invalid={Boolean(error)} />
+              <Input
+                id="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                type="password"
+                required
+                aria-invalid={Boolean(error)}
+              />
               {error ? <FieldError>{error}</FieldError> : null}
             </Field>
             {error ? (
@@ -71,8 +93,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
               </Alert>
             ) : null}
             <Button disabled={loading} className="w-full" size="lg">
-              {mode === "login" ? <LogIn data-icon="inline-start" /> : <UserPlus data-icon="inline-start" />}
-              {loading ? t("auth.working") : mode === "login" ? t("auth.signIn") : t("auth.createAccount")}
+              {mode === "login" ? (
+                <LogIn data-icon="inline-start" />
+              ) : (
+                <UserPlus data-icon="inline-start" />
+              )}
+              {loading
+                ? t("auth.working")
+                : mode === "login"
+                  ? t("auth.signIn")
+                  : t("auth.createAccount")}
             </Button>
           </FieldGroup>
         </form>

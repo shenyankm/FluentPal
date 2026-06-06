@@ -2,7 +2,14 @@ import type { ComponentType } from "react";
 import { ArrowUpRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
@@ -52,7 +59,9 @@ export function MetricCard({
       <CardHeader className="gap-2">
         <div className="flex items-center gap-3">
           {Icon ? (
-            <span className={cn("grid size-9 place-items-center rounded-lg", accentClasses[accent])}>
+            <span
+              className={cn("grid size-9 place-items-center rounded-lg", accentClasses[accent])}
+            >
               <Icon />
             </span>
           ) : null}
@@ -81,7 +90,9 @@ export function MetricCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">{detail}</p>
-        {typeof progress === "number" ? <Progress value={Math.max(0, Math.min(100, progress))} /> : null}
+        {typeof progress === "number" ? (
+          <Progress value={Math.max(0, Math.min(100, progress))} />
+        ) : null}
       </CardContent>
     </Card>
   );

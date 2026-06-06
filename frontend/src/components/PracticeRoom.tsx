@@ -2,13 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Bot, CheckCircle2, MessageSquareText, Mic, Pause, PhoneOff, Radio, Send, Sparkles, User } from "lucide-react";
+import {
+  Bot,
+  CheckCircle2,
+  MessageSquareText,
+  Mic,
+  Pause,
+  PhoneOff,
+  Radio,
+  Send,
+  Sparkles,
+  User,
+} from "lucide-react";
 
 import { MetricCard } from "@/components/metric-card";
 import { Badge } from "@/components/ui/badge";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern";
 import { NumberTicker } from "@/components/ui/number-ticker";
@@ -36,7 +55,9 @@ export function PracticeRoom() {
   const recordStartedAt = useRef(0);
   const [statusKey, setStatusKey] = useState<TranslationKey>("practiceRoom.status.disconnected");
   const [streaming, setStreaming] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([{ speaker: "system", text: "", textKey: "practiceRoom.system.connectReady" }]);
+  const [messages, setMessages] = useState<Message[]>([
+    { speaker: "system", text: "", textKey: "practiceRoom.system.connectReady" },
+  ]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [draft, setDraft] = useState("I want improve my English for interviews.");
   const [report, setReport] = useState<Report | null>(null);
@@ -58,13 +79,22 @@ export function PracticeRoom() {
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data) as { type: string; payload: Record<string, unknown> };
       if (data.type === "session.ready") {
-        setMessages((current) => [...current, { speaker: "system", text: "", textKey: "practiceRoom.system.realtimeReady" }]);
+        setMessages((current) => [
+          ...current,
+          { speaker: "system", text: "", textKey: "practiceRoom.system.realtimeReady" },
+        ]);
       }
       if (data.type === "input.transcript.delta") {
-        setMessages((current) => [...current, { speaker: "user", text: String(data.payload.text ?? "") }]);
+        setMessages((current) => [
+          ...current,
+          { speaker: "user", text: String(data.payload.text ?? "") },
+        ]);
       }
       if (data.type === "ai.text.delta") {
-        setMessages((current) => [...current, { speaker: "ai", text: String(data.payload.text ?? "") }]);
+        setMessages((current) => [
+          ...current,
+          { speaker: "ai", text: String(data.payload.text ?? "") },
+        ]);
       }
       if (data.type === "correction.card") {
         setCorrections((current) => [data.payload as unknown as Correction, ...current]);
@@ -134,7 +164,9 @@ export function PracticeRoom() {
         }
       };
       mediaRecorder.onstop = () => {
-        const blob = new Blob(recordedChunks.current, { type: mediaRecorder.mimeType || "audio/webm" });
+        const blob = new Blob(recordedChunks.current, {
+          type: mediaRecorder.mimeType || "audio/webm",
+        });
         if (blob.size > 0) {
           void saveRecording(blob);
         }
@@ -180,7 +212,10 @@ export function PracticeRoom() {
       setMessages((current) => [
         ...current,
         { speaker: "user", text: draft },
-        { speaker: "ai", text: "Good. Now add one specific result so your answer sounds stronger." },
+        {
+          speaker: "ai",
+          text: "Good. Now add one specific result so your answer sounds stronger.",
+        },
       ]);
       setCorrections((current) => [
         {
@@ -217,7 +252,13 @@ export function PracticeRoom() {
         session_id: params.sessionId,
         overall_score: 78,
         cefr_estimate: "B1",
-        dimension_scores: { pronunciation: 76, fluency: 74, grammar: 79, vocabulary: 80, interaction: 82 },
+        dimension_scores: {
+          pronunciation: 76,
+          fluency: 74,
+          grammar: 79,
+          vocabulary: 80,
+          interaction: 82,
+        },
         summary_zh: "本次练习完成了主要表达任务，需要减少停顿并提升表达自然度。",
         summary_en: "You completed the main task and can improve natural phrasing.",
         strengths: ["Clear intent", "Good interaction"],
@@ -241,12 +282,37 @@ export function PracticeRoom() {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <section className="flex min-w-0 flex-col gap-4">
         <div className="grid gap-3 md:grid-cols-3">
-          <MetricCard label={t("practiceRoom.metric.connection.label")} value={status} detail={t("practiceRoom.metric.connection.detail")} icon={Radio} accent="accent" />
-          <MetricCard label={t("practiceRoom.metric.turns.label")} value={String(turnCount)} detail={t("practiceRoom.metric.turns.detail")} icon={MessageSquareText} animated />
-          <MetricCard label={t("practiceRoom.metric.corrections.label")} value={String(corrections.length)} detail={t("practiceRoom.metric.corrections.detail")} icon={CheckCircle2} accent="correction" animated />
+          <MetricCard
+            label={t("practiceRoom.metric.connection.label")}
+            value={status}
+            detail={t("practiceRoom.metric.connection.detail")}
+            icon={Radio}
+            accent="accent"
+          />
+          <MetricCard
+            label={t("practiceRoom.metric.turns.label")}
+            value={String(turnCount)}
+            detail={t("practiceRoom.metric.turns.detail")}
+            icon={MessageSquareText}
+            animated
+          />
+          <MetricCard
+            label={t("practiceRoom.metric.corrections.label")}
+            value={String(corrections.length)}
+            detail={t("practiceRoom.metric.corrections.detail")}
+            icon={CheckCircle2}
+            accent="correction"
+            animated
+          />
         </div>
         <Card className="relative min-h-[520px] rounded-lg">
-          <AnimatedGridPattern className="text-primary/15 [mask-image:linear-gradient(to_bottom,white,transparent)]" width={32} height={32} numSquares={28} maxOpacity={0.28} />
+          <AnimatedGridPattern
+            className="text-primary/15 [mask-image:linear-gradient(to_bottom,white,transparent)]"
+            width={32}
+            height={32}
+            numSquares={28}
+            maxOpacity={0.28}
+          />
           <BorderBeam size={180} duration={12} colorFrom="#22d3ee" colorTo="#0f766e" />
           <CardHeader className="relative">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -256,7 +322,9 @@ export function PracticeRoom() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={streaming ? "default" : "secondary"}>{status}</Badge>
-                <Badge variant="outline">{t("practiceRoom.turnsCount", { count: turnCount })}</Badge>
+                <Badge variant="outline">
+                  {t("practiceRoom.turnsCount", { count: turnCount })}
+                </Badge>
               </div>
             </div>
           </CardHeader>
@@ -277,12 +345,25 @@ export function PracticeRoom() {
                         !isAi && !isUser && "border-border bg-muted text-muted-foreground",
                       )}
                     >
-                      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", isAi ? "bg-primary text-primary-foreground" : isUser ? "bg-accent text-accent-foreground" : "bg-muted-foreground/10")}>
+                      <span
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-full",
+                          isAi
+                            ? "bg-primary text-primary-foreground"
+                            : isUser
+                              ? "bg-accent text-accent-foreground"
+                              : "bg-muted-foreground/10",
+                        )}
+                      >
                         <Icon />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-medium uppercase text-muted-foreground">{speakerLabels[message.speaker]}</p>
-                        <p className="mt-1 leading-6">{message.textKey ? t(message.textKey) : message.text}</p>
+                        <p className="text-xs font-medium uppercase text-muted-foreground">
+                          {speakerLabels[message.speaker]}
+                        </p>
+                        <p className="mt-1 leading-6">
+                          {message.textKey ? t(message.textKey) : message.text}
+                        </p>
                       </div>
                     </div>
                   );
@@ -300,11 +381,19 @@ export function PracticeRoom() {
               <Radio className="mr-2" />
               {t("practiceRoom.actions.connect")}
             </ShimmerButton>
-            <Button onClick={() => void requestMic()} variant={streaming ? "destructive" : "secondary"}>
+            <Button
+              onClick={() => void requestMic()}
+              variant={streaming ? "destructive" : "secondary"}
+            >
               <Mic data-icon="inline-start" />
               {streaming ? t("practiceRoom.actions.stopMic") : t("practiceRoom.actions.streamMic")}
             </Button>
-            <Button onClick={() => socket.current?.send(JSON.stringify({ type: "barge_in", payload: {} }))} variant="outline">
+            <Button
+              onClick={() =>
+                socket.current?.send(JSON.stringify({ type: "barge_in", payload: {} }))
+              }
+              variant="outline"
+            >
               <Pause data-icon="inline-start" />
               {t("practiceRoom.actions.bargeIn")}
             </Button>
@@ -324,7 +413,12 @@ export function PracticeRoom() {
               <Field>
                 <FieldLabel htmlFor="practice-turn">{t("practiceRoom.turn.label")}</FieldLabel>
                 <FieldDescription>{t("practiceRoom.turn.helper")}</FieldDescription>
-                <Textarea id="practice-turn" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-28" />
+                <Textarea
+                  id="practice-turn"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  className="min-h-28"
+                />
               </Field>
               <Button onClick={sendTurn}>
                 <Send data-icon="inline-start" />
@@ -356,14 +450,20 @@ export function PracticeRoom() {
                   <div key={item.id} className="rounded-lg border bg-card p-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant="destructive">{item.error_type}</Badge>
-                      <span className="text-xs text-muted-foreground">{t("practiceRoom.corrections.severity", { severity: item.severity })}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("practiceRoom.corrections.severity", { severity: item.severity })}
+                      </span>
                     </div>
                     <p className="mt-3 text-muted-foreground">{item.original}</p>
                     <p className="mt-1 font-medium text-primary">{item.corrected}</p>
                     <p className="mt-3 leading-6">{item.explanation_zh}</p>
                   </div>
                 ))}
-                {!corrections.length ? <p className="text-sm text-muted-foreground">{t("practiceRoom.corrections.empty")}</p> : null}
+                {!corrections.length ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("practiceRoom.corrections.empty")}
+                  </p>
+                ) : null}
               </div>
             </ScrollArea>
           </CardContent>
@@ -373,7 +473,9 @@ export function PracticeRoom() {
             <BorderBeam size={160} duration={9} colorFrom="#22d3ee" colorTo="#f97316" />
             <CardHeader>
               <CardTitle>{t("practiceRoom.reportReady")}</CardTitle>
-              <CardDescription className="text-sidebar-foreground/70">{report.cefr_estimate} · {report.summary_en}</CardDescription>
+              <CardDescription className="text-sidebar-foreground/70">
+                {report.cefr_estimate} · {report.summary_en}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-5xl font-semibold text-cyan-200">
