@@ -297,9 +297,8 @@ GitHub Actions 使用与本地一致的版本约束：
 
 - 前端 job 通过 `.nvmrc` 设置 Node.js，并使用 `pnpm-lock.yaml` 安装依赖。
 - 前端 CI 拆分为 format、lint、typecheck、test、build matrix checks；format 使用 Prettier 校验前端格式，不改变业务代码。
-- 后端 job 通过 `.python-version` 设置 Python，并安装 `backend/requirements.txt`、`backend/requirements-dev.txt`。
-- 后端 CI 服务数据库使用 `postgres:16-alpine`。
-- 后端 CI 会执行 Alembic 迁移和 pytest。
+- 后端静态 CI 拆分为 lint、format、typecheck matrix checks；这些检查不启动数据库服务。
+- 后端 runtime CI 使用 `postgres:16-alpine`，顺序执行 Alembic 迁移和 pytest，避免为强相关运行时检查重复启动数据库。
 
 本地提交前应至少运行与改动范围匹配的检查。涉及跨端、数据库、鉴权、CI 或依赖变更时，运行完整 `pnpm test`。
 
