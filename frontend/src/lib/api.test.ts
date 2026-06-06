@@ -11,9 +11,7 @@ describe("wsUrl", () => {
   });
 
   it("omits the token query when none is supplied so cookie auth is used", () => {
-    expect(wsUrl("/ws/practice/session-1")).toBe(
-      "ws://localhost:8000/ws/practice/session-1",
-    );
+    expect(wsUrl("/ws/practice/session-1")).toBe("ws://localhost:8000/ws/practice/session-1");
   });
 });
 
