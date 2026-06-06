@@ -228,8 +228,17 @@ def test_enqueue_failure_logs_warning_and_degrades_to_local(monkeypatch: Any, ca
     with make_client() as client:
         headers = auth_headers(client)
         session_id = _new_session(client, headers)
-        with caplog.at_level(logging.WARNING, logger="backend.app.services.report_jobs"):
-            response = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+        # Alembic's fileConfig (run during app startup inside make_client)
+        # reconfigures the root logger and detaches pytest's capture handler,
+        # so attach caplog's handler directly to the service logger.
+        service_logger = logging.getLogger("backend.app.services.report_jobs")
+        service_logger.disabled = False
+        service_logger.addHandler(caplog.handler)
+        try:
+            with caplog.at_level(logging.WARNING, logger="backend.app.services.report_jobs"):
+                response = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+        finally:
+            service_logger.removeHandler(caplog.handler)
 
         assert response.status_code == 200, response.text
         # User-facing flow stays alive: the local fallback completed the report.
@@ -306,40 +315,46 @@ def test_load_or_create_report_reraises_when_row_absent_after_conflict(monkeypat
     """If a conflict fires but no row is found on re-read, the error propagates.
 
     This guards the defensive branch: an :class:`IntegrityError` with no
-    surviving row is a genuine failure and must not be swallowed.
+    surviving row is a genuine failure and must not be swallowed. Exercised
+    against a fake session so the commit/rollback/re-read sequence is fully
+    deterministic and free of event-loop/connection-pool coupling.
     """
     from sqlalchemy.exc import IntegrityError
 
-    with make_client() as client:
-        headers = auth_headers(client)
-        session_id = _new_session(client, headers)
+    class _NoRowResult:
+        def scalars(self) -> Any:
+            class _S:
+                def first(self_s) -> None:
+                    return None
 
-        async def _conflict() -> SessionReport | None:
-            async with AsyncSessionLocal() as db:
-                session = await db.get(report_jobs.PracticeSession, session_id)
-                assert session is not None
+            return _S()
 
-                async def _commit_conflict() -> None:
-                    raise IntegrityError("INSERT", {}, Exception("unique"))
+    class _FakeDB:
+        def __init__(self) -> None:
+            self.rolled_back = False
 
-                # Both the initial lookup and the re-read return no row.
-                async def _execute(statement: Any, *args: Any, **kwargs: Any) -> Any:
-                    class _Empty:
-                        def scalars(self_inner) -> Any:
-                            class _S:
-                                def first(self_s) -> None:
-                                    return None
+        async def execute(self, statement: Any, *args: Any, **kwargs: Any) -> Any:
+            # Both the initial lookup and the post-conflict re-read miss.
+            return _NoRowResult()
 
-                            return _S()
+        async def commit(self) -> None:
+            raise IntegrityError("INSERT", {}, Exception("unique"))
 
-                    return _Empty()
+        async def rollback(self) -> None:
+            self.rolled_back = True
 
-                monkeypatch.setattr(db, "commit", _commit_conflict)
-                monkeypatch.setattr(db, "execute", _execute)
-                return await report_jobs._load_or_create_report(db, session)
+    async def _fake_ensure(db: Any, session: Any, user_id: Any) -> Any:
+        return SessionReport(session_id=session.id, user_id=user_id, status="pending"), True
 
-        with pytest.raises(IntegrityError):
-            asyncio.run(_conflict())
+    monkeypatch.setattr(report_jobs, "ensure_pending_report", _fake_ensure)
+
+    fake_db = _FakeDB()
+    practice_session = report_jobs.PracticeSession(id="sess-conflict", user_id="user-1")
+
+    with pytest.raises(IntegrityError):
+        asyncio.run(report_jobs._load_or_create_report(fake_db, practice_session))  # type: ignore[arg-type]
+
+    assert fake_db.rolled_back, "conflict path must roll back before re-reading"
 
 
 class _NoOpRedis:
