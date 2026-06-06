@@ -34,6 +34,15 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
 }
 
+if (typeof Element !== "undefined" && typeof Element.prototype.getAnimations !== "function") {
+  // Base UI's ScrollArea reads viewport.getAnimations() to coordinate scroll
+  // transitions; jsdom does not implement the Web Animations API, so returning
+  // an empty list keeps the component render path from throwing.
+  Element.prototype.getAnimations = function getAnimations(): Animation[] {
+    return [];
+  };
+}
+
 if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
