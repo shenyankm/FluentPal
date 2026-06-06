@@ -1,6 +1,8 @@
 import asyncio
 from collections.abc import AsyncGenerator
+from typing import Any
 
+from sqlalchemy import inspect
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -54,6 +56,24 @@ def _run_migrations_sync() -> None:
     command.upgrade(alembic_cfg, "head")
 
 
+async def _ensure_schema_present() -> None:
+    """Verify the migrated schema exists before the app touches it.
+
+    When ``AUTO_MIGRATE=false`` startup must not mutate the schema, so an
+    unmigrated (empty) database would otherwise surface as a raw
+    ``UndefinedTable`` traceback the first time seeding queries ``users``.
+    Detect that case early and raise a single actionable error instead.
+    """
+
+    def _has_users_table(sync_conn: Any) -> bool:
+        return bool(inspect(sync_conn).has_table("users"))
+
+    async with engine.connect() as conn:
+        has_users = await conn.run_sync(_has_users_table)
+    if not has_users:
+        raise RuntimeError("database schema is not migrated - run 'alembic upgrade head' or set AUTO_MIGRATE=true")
+
+
 async def init_database() -> None:
     """Bootstrap the database for local/dev runs.
 
@@ -63,5 +83,6 @@ async def init_database() -> None:
     from backend.app.db import models  # noqa: F401
 
     if not get_settings().auto_migrate:
+        await _ensure_schema_present()
         return
     await asyncio.to_thread(_run_migrations_sync)

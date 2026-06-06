@@ -27,6 +27,14 @@ export default function PronunciationPage() {
   const [audioAssetId, setAudioAssetId] = useState("");
   const [result, setResult] = useState<PronunciationAssessment | null>(null);
 
+  function formatRatio(value: number | string | undefined): string {
+    const ratio = Number(value);
+    if (!Number.isFinite(ratio)) {
+      return String(value ?? "");
+    }
+    return `${Math.round(ratio * 100)}%`;
+  }
+
   async function assess() {
     const body: Record<string, unknown> = {
       text,
