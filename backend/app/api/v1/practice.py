@@ -10,7 +10,7 @@ from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, next_turn_index, scalar_first, scalars_all, serialize_many
 from backend.app.core.config import get_settings
 from backend.app.core.security import create_access_token
-from backend.app.db.models import AudioAsset, ConversationTurn, ModelCallLog, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
+from backend.app.db.models import AudioAsset, ConversationTurn, ModelCallLog, PracticeSession, PronunciationAssessment, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
 from backend.app.db.session import get_db
 from backend.app.schemas import (
     APIEnvelope,
@@ -163,12 +163,20 @@ async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) 
             {"role": "user", "content": f"Practice transcript:\n{transcript or 'No transcript available.'}"},
         ],
     )
+    dimension_scores = dict(report_json.get("dimension_scores", {}))
+    pronunciation = await scalar_first(
+        db,
+        select(PronunciationAssessment).where(PronunciationAssessment.session_id == session.id).order_by(PronunciationAssessment.created_at.desc()),
+    )
+    if pronunciation is not None:
+        dimension_scores["pronunciation"] = float(pronunciation.score)
+
     report = SessionReport(
         user_id=user.id,
         session_id=session.id,
         overall_score=float(report_json.get("overall_score", 78)),
         cefr_estimate=str(report_json.get("cefr_estimate", "B1")),
-        dimension_scores=report_json.get("dimension_scores", {}),
+        dimension_scores=dimension_scores,
         summary_zh=str(report_json.get("summary_zh", "")),
         summary_en=str(report_json.get("summary_en", "")),
         strengths=report_json.get("strengths", []),

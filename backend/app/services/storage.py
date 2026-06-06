@@ -20,6 +20,17 @@ class StorageService:
         path.write_bytes(content)
         return {"provider": "local", "object_key": key, "signed_url": self.signed_url(key, "local")}
 
+    def read_bytes(self, *, object_key: str, provider: str) -> bytes | None:
+        if provider == "oss" and self._oss_configured():
+            oss2: Any = import_module("oss2")
+            auth: Any = oss2.Auth(self.settings.aliyun_oss_access_key_id, self.settings.aliyun_oss_access_key_secret)
+            bucket: Any = oss2.Bucket(auth, self.settings.aliyun_oss_endpoint, self.settings.aliyun_oss_bucket)
+            return bytes(bucket.get_object(object_key).read())
+        path = self.root / Path(object_key).name
+        if not path.exists():
+            return None
+        return path.read_bytes()
+
     def signed_url(self, object_key: str, provider: str) -> str:
         if provider == "oss" and self._oss_configured():
             oss2: Any = import_module("oss2")
