@@ -3,7 +3,16 @@ description: Report a reproducible defect.
 title: "[Bug]: "
 labels:
   - bug
+  - triage
 body:
+  - type: checkboxes
+    id: existing-issues
+    attributes:
+      label: Existing issue search
+      description: Please search existing issues before opening a new bug report.
+      options:
+        - label: I have searched existing issues.
+          required: true
   - type: textarea
     id: summary
     attributes:
