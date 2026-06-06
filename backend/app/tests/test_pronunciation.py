@@ -5,6 +5,7 @@ provider-response parsing boundary, plus the API persistence and report
 integration.
 """
 
+import json
 import logging
 import os
 from collections.abc import Callable
@@ -179,12 +180,17 @@ async def test_assess_audio_posts_asr_chat_completions_and_parses(monkeypatch: p
 
     request = captured["request"]
     assert request.url.path.endswith("/chat/completions")
-    body = request.read().decode()
-    assert "qwen3-asr-flash" in body
-    assert "input_audio" in body
-    assert "asr_options" in body
-    # Audio payload must be base64-embedded, never sent as a raw bytes field.
-    assert "data:audio/wav;base64," in body
+    body = json.loads(request.read().decode())
+    assert body["model"] == "qwen3-asr-flash"
+    # asr_options must be a TOP-LEVEL field (raw HTTP), with the expected tuning.
+    assert body["asr_options"] == {"language": "en", "enable_itn": True}
+    # extra_body is an OpenAI-SDK-only wrapper; it must NOT leak into raw HTTP,
+    # which would hide asr_options from DashScope.
+    assert "extra_body" not in body
+    # Audio payload must be base64-embedded inline, never sent as a raw bytes field.
+    audio_part = body["messages"][0]["content"][0]
+    assert audio_part["type"] == "input_audio"
+    assert audio_part["input_audio"]["data"].startswith("data:audio/wav;base64,")
 
 
 @pytest.mark.asyncio

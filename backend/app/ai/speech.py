@@ -73,8 +73,15 @@ class SpeechAssessmentClient:
 
         # Qwen3-ASR-Flash request shape (OpenAI-compatible /chat/completions):
         # a single user turn whose only content part is the inline audio. ASR
-        # behaviour is tuned through ``extra_body.asr_options`` rather than a text
-        # instruction; the recognized text comes back in choices[0].message.content.
+        # behaviour is tuned through ``asr_options``; the recognized text comes
+        # back in choices[0].message.content.
+        #
+        # NOTE: ``asr_options`` must be a TOP-LEVEL request field for a raw HTTP
+        # POST. The OpenAI SDK's ``extra_body`` argument only exists in the Python
+        # client, which unwraps it onto the top level before sending. Posting the
+        # JSON directly with an ``extra_body`` wrapper sends that key literally and
+        # DashScope never sees ``asr_options``. See the Qwen-ASR API reference:
+        # https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api-reference
         payload: dict[str, Any] = {
             "model": self.settings.aliyun_bailian_asr_model,
             "messages": [
@@ -85,7 +92,7 @@ class SpeechAssessmentClient:
                     ],
                 }
             ],
-            "extra_body": {"asr_options": {"language": "en", "enable_itn": True}},
+            "asr_options": {"language": "en", "enable_itn": True},
         }
 
         try:
