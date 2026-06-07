@@ -14,6 +14,10 @@
     "backend:lint": "ruff check backend",
     "backend:format:check": "black --check backend",
     "backend:typecheck": "mypy backend --config-file backend/pyproject.toml",
+    "e2e": "playwright test",
     "test": "pnpm frontend:format:check && pnpm frontend:typecheck && pnpm frontend:lint && pnpm frontend:test && pnpm frontend:build && pnpm backend:lint && pnpm backend:format:check && pnpm backend:typecheck && pnpm backend:test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
   }
 }
