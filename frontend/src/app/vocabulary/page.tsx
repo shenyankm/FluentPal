@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,16 +26,27 @@ export default function VocabularyPage() {
   const { t } = useI18n();
   const [items, setItems] = useState<Vocab[]>([]);
   const [phrase, setPhrase] = useState("Let me give you a concrete example.");
+  const [loadError, setLoadError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
     apiFetch<Vocab[]>("/api/v1/vocabulary")
-      .then(setItems)
-      .catch(() => undefined);
+      .then((vocabulary) => {
+        setItems(vocabulary);
+        setLoadError(false);
+      })
+      .catch(() => setLoadError(true));
   }, []);
 
   async function add() {
-    await apiFetch("/api/v1/vocabulary", { method: "POST", body: JSON.stringify({ phrase }) });
-    setItems(await apiFetch<Vocab[]>("/api/v1/vocabulary"));
+    try {
+      setSaveError(false);
+      await apiFetch("/api/v1/vocabulary", { method: "POST", body: JSON.stringify({ phrase }) });
+      setItems(await apiFetch<Vocab[]>("/api/v1/vocabulary"));
+      setLoadError(false);
+    } catch {
+      setSaveError(true);
+    }
   }
 
   return (
@@ -58,6 +70,16 @@ export default function VocabularyPage() {
           </FieldGroup>
         </CardContent>
       </Card>
+      {loadError ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("vocabulary.loadError")}</AlertDescription>
+        </Alert>
+      ) : null}
+      {saveError ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("vocabulary.saveError")}</AlertDescription>
+        </Alert>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-3">
         {items.map((item) => (
           <Card key={item.id} className="rounded-lg">
@@ -75,7 +97,7 @@ export default function VocabularyPage() {
             </CardContent>
           </Card>
         ))}
-        {!items.length ? (
+        {!loadError && !items.length ? (
           <Card className="rounded-lg">
             <CardContent className="text-muted-foreground">{t("vocabulary.empty")}</CardContent>
           </Card>
