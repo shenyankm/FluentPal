@@ -122,9 +122,9 @@ Every PR that adds or uses a third-party library, framework, SDK, or service int
 Current V1 dependencies:
 
 - Frontend runtime: Next.js, React, Tailwind CSS, lucide-react, TanStack Query, Zustand, React Hook Form, Zod, Recharts.
-- Frontend tooling: TypeScript, ESLint, Prettier, Vitest, Testing Library.
+- Frontend tooling: TypeScript, ESLint, Prettier, Vitest, Testing Library, @vitest/coverage-v8 for local frontend coverage reports.
 - Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
-- Backend tooling: pytest, ruff, black, mypy.
+- Backend tooling: pytest, pytest-cov for local backend coverage reports, ruff, black, mypy.
 - Infrastructure: PostgreSQL, Redis, Docker Compose.
 - AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos. The pronunciation assessment endpoint (`POST /api/v1/pronunciation/assess`) sends an owned recording (`audio_asset_id`) to the Bailian speech model and persists the provider score; when no key is configured it falls back to the deterministic text heuristic. A submitted `audio_asset_id` must belong to the submitted `session_id`, otherwise the request is rejected with HTTP 400. Realtime spoken practice uses a backend-owned, long-lived Qwen-Omni realtime relay over the existing `websockets` client; no new third-party dependency was introduced.
 - Realtime browser audio: continuous microphone capture uses the native browser AudioWorklet API (`frontend/public/worklets/pcm-capture-worklet.js`) and a native Web Audio playback queue; both are platform APIs and add no new package dependency.
