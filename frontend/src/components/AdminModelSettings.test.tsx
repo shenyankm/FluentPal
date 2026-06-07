@@ -95,4 +95,44 @@ describe("AdminModelSettings", () => {
     ).toBe(true);
     expect(mockApiFetch).toHaveBeenCalledTimes(1);
   });
+
+  it("surfaces a destructive alert when the initial request fails", async () => {
+    mockApiFetch.mockRejectedValueOnce(new Error("403 forbidden"));
+
+    render(<AdminModelSettings />);
+
+    expect(await screen.findByText("Request failed")).toBeTruthy();
+    expect(screen.getByText("403 forbidden")).toBeTruthy();
+  });
+
+  it("falls back to a translated load error for non-Error failures", async () => {
+    mockApiFetch.mockRejectedValueOnce("boom");
+
+    render(<AdminModelSettings />);
+
+    expect(await screen.findByText("Failed to load model settings")).toBeTruthy();
+  });
+
+  it("renders an empty state when no model settings exist", async () => {
+    mockApiFetch.mockResolvedValueOnce([]);
+
+    render(<AdminModelSettings />);
+
+    expect(await screen.findByText("No model settings found.")).toBeTruthy();
+  });
+
+  it("shows an update error when saving a model setting fails", async () => {
+    mockApiFetch
+      .mockResolvedValueOnce(settings)
+      .mockRejectedValueOnce(new Error("upstream timeout"));
+
+    render(<AdminModelSettings />);
+
+    const modelInput = await screen.findByLabelText("Model name for report");
+    fireEvent.change(modelInput, { target: { value: "qwen-max" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save model for report" }));
+
+    expect(await screen.findByText("upstream timeout")).toBeTruthy();
+    expect(screen.getByText("Request failed")).toBeTruthy();
+  });
 });

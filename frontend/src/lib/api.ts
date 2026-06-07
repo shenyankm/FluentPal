@@ -1,6 +1,9 @@
 import type {
   ApiEnvelope,
   AudioAsset,
+  DailyTaskItem,
+  LearningPathResponse,
+  MistakeItem,
   PracticeSession,
   Report,
   Scenario,
@@ -8,6 +11,7 @@ import type {
   ScenarioRubric,
   Turn,
   User,
+  VocabularyItem,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -27,6 +31,43 @@ export function clearToken(): void {
   window.localStorage.removeItem("fluentpal_token");
 }
 
+async function readErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    if (typeof parsed.detail === "string" && parsed.detail.length > 0) {
+      return parsed.detail;
+    }
+  } catch {
+    // Body was not JSON; fall back to the raw text below.
+  }
+  return body;
+}
+
+const LOGIN_PATH = "/auth/login";
+
+// Auth endpoints handle their own 401s inline (e.g. wrong password on the
+// login form), so they are excluded from the global session-expiry redirect.
+const AUTH_ENDPOINTS = new Set(["/api/v1/auth/login", "/api/v1/auth/register"]);
+
+function isAuthEndpoint(path: string): boolean {
+  return AUTH_ENDPOINTS.has(path.split("?")[0]);
+}
+
+// When an authenticated request returns 401 the stored session is no longer
+// valid. Clear it and bounce the user to the login page so protected pages
+// stop rendering stale content. Guarded so it is a no-op during SSR and so it
+// never loops while already on an /auth/* route.
+function handleUnauthenticated(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  clearToken();
+  if (!window.location.pathname.startsWith("/auth/")) {
+    window.location.assign(LOGIN_PATH);
+  }
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
@@ -39,7 +80,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     },
   });
   if (!response.ok) {
-    throw new Error(await response.text());
+    if (response.status === 401 && !isAuthEndpoint(path)) {
+      handleUnauthenticated();
+    }
+    throw new Error(await readErrorMessage(response));
   }
   const envelope = (await response.json()) as ApiEnvelope<T>;
   return envelope.data;
@@ -175,6 +219,22 @@ export async function uploadSessionAudio(
 
 export async function history(): Promise<PracticeSession[]> {
   return apiFetch<PracticeSession[]>("/api/v1/history");
+}
+
+export async function learningPath(): Promise<LearningPathResponse> {
+  return apiFetch<LearningPathResponse>("/api/v1/learning-path");
+}
+
+export async function dailyTasks(): Promise<DailyTaskItem[]> {
+  return apiFetch<DailyTaskItem[]>("/api/v1/daily-tasks");
+}
+
+export async function mistakes(): Promise<MistakeItem[]> {
+  return apiFetch<MistakeItem[]>("/api/v1/mistakes");
+}
+
+export async function vocabulary(): Promise<VocabularyItem[]> {
+  return apiFetch<VocabularyItem[]>("/api/v1/vocabulary");
 }
 
 export function wsUrl(path: string, token: string): string {
