@@ -1,167 +1,176 @@
 # FluentPal
 
-FluentPal is a planned AI English oral-practice tool for realistic scenario training, including interviews, supervision, meetings, pronunciation feedback, grammar and expression correction, and post-practice summaries.
+[![CI](https://github.com/shenyankm/FluentPal/actions/workflows/ci.yml/badge.svg)](https://github.com/shenyankm/FluentPal/actions/workflows/ci.yml)
 
-## Planned Stack
+FluentPal is an AI English oral-practice platform for realistic scenario training — interviews, supervision, and meetings — with realtime spoken conversation, pronunciation feedback, grammar and expression correction, and post-practice reports.
 
-- Frontend: Next.js + TypeScript
-- Backend: FastAPI
-- AI provider: Aliyun Bailian / DashScope
-- Database: PostgreSQL
-- Object storage: Aliyun OSS
+This repository contains the runnable V1 implementation: frontend routes, backend APIs, the full V1 schema, WebSocket practice flow, recording assets, mock/fallback AI behavior, tests, and CI configuration.
 
-## Repository Status
+## Features
 
-This repository now contains a runnable V1 implementation scaffold with frontend routes, backend APIs, full V1 schema, mock/fallback AI behavior, WebSocket practice flow, recording assets, rate limiting, audit logs, tests, and CI configuration.
+- **Scenario practice** — guided practice sessions over an authenticated WebSocket flow with live transcripts, AI replies, and correction cards.
+- **Realtime voice** — continuous browser microphone capture (AudioWorklet) relayed through a backend-owned Qwen-Omni realtime connection, with reconnect/barge-in handling and a deterministic fallback when no provider key is configured.
+- **Pronunciation assessment** — audio-driven scoring through the Bailian speech model, falling back to a deterministic text heuristic.
+- **Reports and progress** — async session reports scored against scenario rubrics, adaptive learning recommendations, history, vocabulary, and mistake tracking.
+- **Admin workbench** — scenario/prompt/rubric/phrase management, analytics, audit logs, and model logs.
+- **Production-minded operations** — HttpOnly cookie sessions with refresh-token rotation, rate limiting, audit logging, and i18n (English / 简体中文).
 
-Source layout:
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS |
+| Backend | FastAPI, SQLAlchemy 2 (async), Alembic |
+| Database / cache | PostgreSQL 16, Redis 7 |
+| AI provider | Aliyun Bailian / DashScope (OpenAI-compatible HTTP + Qwen-Omni realtime), deterministic mock fallback |
+| Object storage | Aliyun OSS, with local storage fallback |
+| Tooling | pnpm, Docker Compose, GitHub Actions |
+
+## Project Structure
 
 ```text
 frontend/  # Next.js application
-backend/   # FastAPI service
-infra/     # Docker Compose and local infrastructure
+backend/   # FastAPI service, Alembic migrations, tests
+infra/     # Docker Compose local infrastructure
+docs/      # Project documentation (en / zh-CN)
+scripts/   # Local verification helpers
 ```
 
-## Environment
+## Quick Start
 
-Use `.env.example` as the environment-variable contract. Copy it to a local `.env` file or service-specific env file and replace placeholders locally. Real secrets must never be committed.
+Prerequisites: Node.js 22, pnpm 10, Python 3.12, Docker Compose v2. See [docs/development.md](docs/development.md) for the full environment contract and troubleshooting.
 
-The Bailian/DashScope API key must be provided through the local `DASHSCOPE_API_KEY` environment variable. Do not write real keys into committed files.
+### 1. Configure environment
 
-## Local Development
+```bash
+cp .env.example .env
+```
 
-Install dependencies:
+`.env.example` is the environment-variable contract. Keep real secrets — database passwords, `DASHSCOPE_API_KEY`, OSS keys — in local environment variables only; never commit them.
+
+### 2. Install dependencies
 
 ```bash
 pnpm install
 python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 ```
 
-Run local PostgreSQL and Redis:
+### 3. Start PostgreSQL and Redis
 
 ```bash
 docker compose -f infra/docker-compose.yml up postgres redis
 ```
 
-Provision the database schema with Alembic migrations:
+### 4. Apply database migrations
 
 ```bash
 python -m alembic -c backend/alembic.ini upgrade head
 ```
 
-Run backend:
+The schema is owned by reviewed Alembic revisions. For local convenience the app also applies migrations on startup while `AUTO_MIGRATE=true` (the default); in production set `AUTO_MIGRATE=false` and run `alembic upgrade head` as an explicit deploy step.
+
+### 5. Run backend and frontend
 
 ```bash
+# macOS / Linux
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Windows: run from the repo root, without --reload
+python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
-
-On Windows, the backend entry point automatically selects the asyncio
-selector event loop policy, because psycopg's async driver rejects the
-Windows-default ProactorEventLoop when DATABASE_URL points at PostgreSQL.
-No extra flag is needed; importing `backend.app.main` applies the policy.
-
-The schema is owned by reviewed Alembic revisions, not runtime metadata
-creation. For local/dev convenience the app applies migrations on startup when
-`AUTO_MIGRATE=true` (the default). In production, set `AUTO_MIGRATE=false` and
-run `alembic upgrade head` as an explicit deploy step so application startup
-never mutates the schema.
-
-Run frontend:
 
 ```bash
 pnpm --dir frontend dev
 ```
 
-Run the full local app with Docker Compose:
+Backend: `http://127.0.0.1:8000` (health check at `/health`) · Frontend: `http://127.0.0.1:3000`
+
+On Windows the entry point auto-selects the asyncio selector event loop policy required by async psycopg; see [docs/development.md](docs/development.md#run-the-backend) for why the launch command differs.
+
+### Run everything with Docker Compose
 
 ```bash
 docker compose -f infra/docker-compose.yml up --build
 ```
 
-Verify external Bailian and OSS providers after setting local environment variables:
+### Demo accounts
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Learner | `demo@example.com` | `DemoPassword123!` |
+| Admin | `admin@example.com` | `AdminPassword123!` |
+
+## Testing and Verification
+
+Run the full quality gate (frontend format/typecheck/lint/test/build, backend ruff/black/mypy/pytest):
 
 ```bash
-python scripts/verify_external.py --target all
+pnpm test
 ```
 
-The verification script reads secrets only from environment variables and does not print key values.
-
-Run the browser E2E smoke tests:
-
-```bash
-pnpm e2e -- core-learning
-pnpm e2e -- auth-admin-i18n
-```
-
-If Chromium is not installed locally, install it once with:
-
-```bash
-pnpm exec playwright install chromium
-```
-
-If the bundled browser download is unavailable but system Chrome is installed,
-run the same smoke with:
-
-```bash
-E2E_BROWSER_CHANNEL=chrome pnpm e2e -- core-learning
-E2E_BROWSER_CHANNEL=chrome pnpm e2e -- auth-admin-i18n
-```
-
-The E2E harness starts the frontend dev server through Playwright `webServer` and
-uses deterministic browser-level API fixtures for the core learner and
-auth/admin/i18n smoke tests. This keeps the smokes independent from PostgreSQL,
-WebSocket, report workers, and external AI services while still exercising real
-browser routing and frontend API contracts.
-
-Demo accounts seeded by the backend:
-
-- Learner: `demo@example.com` / `DemoPassword123!`
-- Admin: `admin@example.com` / `AdminPassword123!`
-
-## Verification
-
-```bash
-pnpm --dir frontend format:check
-pnpm --dir frontend typecheck
-pnpm --dir frontend lint
-pnpm --dir frontend test
-pnpm --dir frontend build
-ruff check backend
-black --check backend
-mypy backend --config-file backend/pyproject.toml
-python -m pytest backend/app/tests -q
-```
-
-Backend pytest requires a PostgreSQL test database. The default is `postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal_test`, which Docker Compose creates on first PostgreSQL volume initialization. If you reuse an older local volume, create it once with:
+Backend pytest requires the `fluentpal_test` PostgreSQL database, created automatically on first Docker volume initialization. If you reuse an older volume, create it once:
 
 ```bash
 docker compose -f infra/docker-compose.yml exec postgres createdb -U fluentpal fluentpal_test
 ```
 
-## Dependency And Originality Notes
+Browser E2E smoke tests run on Playwright with deterministic browser-level API fixtures, so they need no live database, AI provider, or microphone:
 
-Every PR that adds or uses a third-party library, framework, SDK, or service integration must update this section with:
+```bash
+pnpm exec playwright install chromium   # once, if Chromium is missing
+pnpm e2e -- core-learning
+pnpm e2e -- auth-admin-i18n
+```
 
-- dependency name and purpose;
-- whether it is frontend, backend, AI, database, storage, CI, or development tooling;
-- which part of the submitted work is original implementation.
+If the bundled browser download is unavailable, set `E2E_BROWSER_CHANNEL=chrome` to use system Chrome instead.
 
-Current V1 dependencies:
+To verify the external Bailian and OSS providers (reads secrets from environment variables only; never prints key values):
 
-- Frontend runtime: Next.js, React, Tailwind CSS, lucide-react, TanStack Query, Zustand, React Hook Form, Zod, Recharts.
-- Frontend tooling: TypeScript, ESLint, Prettier, Vitest, Testing Library, @vitest/coverage-v8 for local frontend coverage reports, Playwright for browser E2E smoke tests.
-- Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
-- Backend tooling: pytest, pytest-cov for local backend coverage reports, ruff, black, mypy.
-- Infrastructure: PostgreSQL, Redis, Docker Compose.
-- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos. The pronunciation assessment endpoint (`POST /api/v1/pronunciation/assess`) sends an owned recording (`audio_asset_id`) to the Bailian speech model and persists the provider score; when no key is configured it falls back to the deterministic text heuristic. A submitted `audio_asset_id` must belong to the submitted `session_id`, otherwise the request is rejected with HTTP 400. Realtime spoken practice uses a backend-owned, long-lived Qwen-Omni realtime relay over the existing `websockets` client; no new third-party dependency was introduced.
-- Realtime browser audio: continuous microphone capture uses the native browser AudioWorklet API (`frontend/public/worklets/pcm-capture-worklet.js`) and a native Web Audio playback queue; both are platform APIs and add no new package dependency.
-- Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
-- Async report jobs: session report generation is queued on the existing Redis client (no new dependency) and processed by an optional `report-worker` Docker Compose service running `python -m backend.app.services.report_jobs`. When no worker is configured the job runs in-process as a local fallback.
+```bash
+python scripts/verify_external.py --target all
+```
 
-Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, HttpOnly cookie session authentication with server-side refresh-token rotation and logout invalidation, WebSocket practice gateway, the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, reconnect/barge-in handling, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, the Redis-backed asynchronous session-report job pipeline with pending/failed report states and idempotent retries, Next.js user routes, Next.js admin routes, the Playwright core learner and auth/admin/i18n smoke harnesses with deterministic API fixtures, test suite, CI, and project configuration.
+See [docs/verification.md](docs/verification.md) for quality gates, coverage thresholds, and the test taxonomy.
 
-The cookie-session migration adds no new third-party dependency: it reuses the existing PyJWT and passlib backend libraries and the Python standard library (`secrets`, `hashlib`) for opaque refresh tokens, and relies on the existing `fetch` `credentials: "include"` browser behavior on the frontend.
+## Documentation
 
-## Contribution Rules
+| Document | Purpose |
+| --- | --- |
+| [docs/development.md](docs/development.md) | Development guide: required versions, env vars, ports, troubleshooting |
+| [docs/verification.md](docs/verification.md) | Quality gates, coverage thresholds, E2E strategy |
+| [docs/api-design.md](docs/api-design.md) | V1 API design |
+| [docs/en/](docs/en/) · [docs/zh-CN/](docs/zh-CN/) | System architecture, feature list, ER/flow/sequence/use-case diagrams |
+| [docs/delivery-evidence.md](docs/delivery-evidence.md) | Issue/PR delivery evidence log |
+| [docs/72-hour-v1-development-plan.md](docs/72-hour-v1-development-plan.md) | V1 development plan |
 
-See `AGENTS.md`, `CONTRIBUTING.md`, and `.github/pull_request_template.md` before opening a PR. The project requires continuous PR and commit records throughout the development cycle; one-time final-day code imports are invalid.
+## Dependencies and Originality
+
+Every PR that adds or uses a third-party library, framework, SDK, or service integration must update this section with the dependency name and purpose, its layer (frontend, backend, AI, database, storage, CI, or development tooling), and which part of the submitted work is original implementation.
+
+### Third-party dependencies
+
+- **Frontend runtime**: Next.js, React, Tailwind CSS, lucide-react, TanStack Query, Zustand, React Hook Form, Zod, Recharts.
+- **Frontend tooling**: TypeScript, ESLint, Prettier, Vitest, Testing Library, @vitest/coverage-v8 (local coverage reports), Playwright (browser E2E smoke tests).
+- **Backend runtime**: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
+- **Backend tooling**: pytest, pytest-cov (local coverage reports), ruff, black, mypy.
+- **Infrastructure**: PostgreSQL, Redis, Docker Compose.
+
+### Service integrations
+
+- **AI (Aliyun Bailian / DashScope)**: accessed through backend-only environment variables and an OpenAI-compatible HTTP client, with a deterministic mock fallback for tests and demos. Pronunciation assessment (`POST /api/v1/pronunciation/assess`) sends an owned recording (`audio_asset_id`) to the Bailian speech model and persists the provider score; without a key it falls back to the deterministic text heuristic. A submitted `audio_asset_id` must belong to the submitted `session_id`, otherwise the request is rejected with HTTP 400.
+- **Realtime relay**: realtime spoken practice uses a backend-owned, long-lived Qwen-Omni realtime relay over the existing `websockets` client; no new third-party dependency.
+- **Realtime browser audio**: continuous microphone capture uses the native browser AudioWorklet API (`frontend/public/worklets/pcm-capture-worklet.js`) and a native Web Audio playback queue; both are platform APIs and add no package dependency.
+- **Object storage (Aliyun OSS)**: a `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and OSS environment variables in `.env.example`.
+- **Async report jobs**: session report generation is queued on the existing Redis client (no new dependency) and processed by an optional `report-worker` Docker Compose service running `python -m backend.app.services.report_jobs`; without a worker the job runs in-process as a local fallback.
+- **Cookie sessions**: the cookie-session migration reuses the existing PyJWT and passlib libraries plus the Python standard library (`secrets`, `hashlib`) for opaque refresh tokens, and the browser's `fetch` `credentials: "include"` behavior on the frontend; no new dependency.
+
+### Original implementation
+
+- **Backend**: the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, HttpOnly cookie session authentication with server-side refresh-token rotation and logout invalidation, WebSocket practice gateway, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, and the Redis-backed asynchronous session-report job pipeline with pending/failed report states and idempotent retries.
+- **Realtime audio**: the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, and reconnect/barge-in handling.
+- **Frontend**: the Next.js user routes and admin routes.
+- **Testing and CI**: the Playwright core-learner and auth/admin/i18n smoke harnesses with deterministic API fixtures, the test suites, CI, and project configuration.
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the [PR template](.github/pull_request_template.md) before opening a PR. The project requires continuous PR and commit records throughout the development cycle; one-time final-day code imports are invalid.
