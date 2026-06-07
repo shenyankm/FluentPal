@@ -2,9 +2,19 @@
 
 [![CI](https://github.com/shenyankm/FluentPal/actions/workflows/ci.yml/badge.svg)](https://github.com/shenyankm/FluentPal/actions/workflows/ci.yml)
 
+[中文文档 (Chinese README)](README.zh-CN.md)
+
+> **CI status note**: CI runs for recent commits show as failed on GitHub because the GitHub Actions free-tier quota for this account was exhausted, so the workflow jobs could not be executed by GitHub-hosted runners. The same verification suite ([Testing and Verification](#testing-and-verification)) was run locally and passed before each of those commits was pushed.
+
 FluentPal is an AI English oral-practice platform for realistic scenario training — interviews, supervision, and meetings — with realtime spoken conversation, pronunciation feedback, grammar and expression correction, and post-practice reports.
 
 This repository contains the runnable V1 implementation: frontend routes, backend APIs, the full V1 schema, WebSocket practice flow, recording assets, mock/fallback AI behavior, tests, and CI configuration.
+
+## Demo
+
+Video walkthrough of the running application (Bilibili):
+
+- <https://www.bilibili.com/video/BV1DQEx6MEKV/>
 
 ## Features
 
