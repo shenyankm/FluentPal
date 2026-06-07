@@ -1,21 +1,22 @@
 """merge rubric and recommendation heads
 
 Revision ID: 0004_merge_heads
-Revises: 0003_session_report_rubric, 0003_recommendation_snapshots
+Revises: 0004_merge_feature_heads
 Create Date: 2026-06-07
 
 PRs #130 and #131 were developed in parallel and each added a ``0003_*``
-revision on top of ``0002_session_report_status``. After both merged, the
-migration history had two heads, so ``alembic upgrade head`` aborted with
-"Multiple head revisions are present" and the Backend runtime/coverage CI
-jobs failed on ``main``. This no-op merge revision joins the two branches
-back into a single head so ``upgrade head`` is unambiguous again. Both
-parent migrations are inspector-guarded and idempotent, so databases that
-already applied either branch upgrade through this merge point cleanly.
+revision on top of ``0002_session_report_status``, leaving two heads on
+``main``. Two independent no-op merge revisions were then created to fix
+that: ``0004_merge_feature_heads`` (committed directly to ``main``) and
+this one (merged via #132). Because both pointed at the same two ``0003_*``
+parents, the history ended up with two heads again. This revision is now
+rechained onto ``0004_merge_feature_heads`` so the graph is linear with a
+single head. Neither revision performs schema operations, and both remain
+in history so databases stamped at either merge point keep resolving.
 """
 
 revision = "0004_merge_heads"
-down_revision = ("0003_session_report_rubric", "0003_recommendation_snapshots")
+down_revision = "0004_merge_feature_heads"
 branch_labels = None
 depends_on = None
 
