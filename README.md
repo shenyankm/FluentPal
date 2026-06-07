@@ -1,6 +1,18 @@
 # FluentPal
 
+[中文文档 (Chinese README)](README.zh-CN.md)
+
 FluentPal is a planned AI English oral-practice tool for realistic scenario training, including interviews, supervision, meetings, pronunciation feedback, grammar and expression correction, and post-practice summaries.
+
+## Demo
+
+Video walkthrough of the running application (Bilibili):
+
+- <https://www.bilibili.com/video/BV1DQEx6MEKV/>
+
+## CI Status Note
+
+The CI runs for the most recent five commits show as failed on GitHub. The root cause is that the GitHub Actions free-tier quota for this account was exhausted, so the workflow jobs could not be executed by GitHub-hosted runners. The same verification suite (frontend format/typecheck/lint/test/build and backend ruff/black/mypy/pytest, see [Verification](#verification)) was run locally and passed before each of those commits was pushed.
 
 ## Planned Stack
 
