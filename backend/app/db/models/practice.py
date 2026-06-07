@@ -104,6 +104,10 @@ class SessionReport(Base, TimestampMixin):
     top_corrections: Mapped[list[dict]] = mapped_column(JSON, default=list)
     recommended_phrases: Mapped[list[str]] = mapped_column(JSON, default=list)
     next_actions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    rubric_id: Mapped[str | None] = mapped_column(ForeignKey("rubrics.id", ondelete="SET NULL"), nullable=True)
+    rubric_scores: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    goal_completion: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    target_phrase_usage: Mapped[list[dict]] = mapped_column(JSON, default=list)
 
 
 class AudioAsset(Base, TimestampMixin):

@@ -84,6 +84,13 @@ def test_full_user_practice_flow() -> None:
         report = report_response.json()["data"]
         assert report["overall_score"] >= 0
         assert report["dimension_scores"]
+        # Seeded scenarios carry an active rubric, goals, and target phrases,
+        # so the report should be rubric-aware rather than purely generic.
+        assert report["rubric_id"]
+        assert report["rubric_scores"]
+        assert report["goal_completion"]
+        assert {goal["status"] for goal in report["goal_completion"]} <= {"completed", "partial", "missed"}
+        assert report["target_phrase_usage"]
         assert client.get("/api/v1/history", headers=headers).json()["data"]
 
 

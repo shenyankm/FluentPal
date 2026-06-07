@@ -101,6 +101,10 @@ class ReportOut(BaseModel):
     top_corrections: list[dict[str, Any]]
     recommended_phrases: list[str]
     next_actions: list[str]
+    rubric_id: str | None = None
+    rubric_scores: list[dict[str, Any]] = Field(default_factory=list)
+    goal_completion: list[dict[str, Any]] = Field(default_factory=list)
+    target_phrase_usage: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class AudioAssetOut(BaseModel):

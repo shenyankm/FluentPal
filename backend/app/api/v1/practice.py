@@ -22,6 +22,7 @@ from backend.app.schemas import (
     ReportOut,
     TurnOut,
 )
+from backend.app.services.report_jobs import assemble_report_fields, load_report_context
 from backend.app.services.storage import StorageService
 
 router = APIRouter()
@@ -160,19 +161,19 @@ async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) 
         purpose="report",
         messages=[{"role": "system", "content": "Return a JSON English speaking practice report."}, {"role": "user", "content": transcript or "No transcript available."}],
     )
+    context = await load_report_context(db, session.scenario_id, session.id, list(session.learning_goals or []))
+    rubric_fields = assemble_report_fields(report_json, context)
     report = SessionReport(
         user_id=user.id,
         session_id=session.id,
-        overall_score=float(report_json.get("overall_score", 78)),
         cefr_estimate=str(report_json.get("cefr_estimate", "B1")),
-        dimension_scores=report_json.get("dimension_scores", {}),
         summary_zh=str(report_json.get("summary_zh", "")),
         summary_en=str(report_json.get("summary_en", "")),
         strengths=report_json.get("strengths", []),
         weaknesses=report_json.get("weaknesses", []),
         top_corrections=report_json.get("top_corrections", []),
-        recommended_phrases=report_json.get("recommended_phrases", []),
         next_actions=report_json.get("next_actions", []),
+        **rubric_fields,
     )
     db.add(report)
     for phrase in report.recommended_phrases[:3]:

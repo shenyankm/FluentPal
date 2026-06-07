@@ -79,6 +79,14 @@ export function ReportView() {
     system: t("practiceRoom.speaker.system"),
     user: t("practiceRoom.speaker.user"),
   };
+  const goalCompletion = report.goal_completion ?? [];
+  const rubricScores = report.rubric_scores ?? [];
+  const targetPhraseUsage = report.target_phrase_usage ?? [];
+  const goalStatusVariant: Record<string, "default" | "secondary" | "destructive"> = {
+    completed: "default",
+    partial: "secondary",
+    missed: "destructive",
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -156,6 +164,76 @@ export function ReportView() {
           </CardContent>
         </Card>
       </div>
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>{t("report.goals.title")}</CardTitle>
+          <CardDescription>{t("report.goals.description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {goalCompletion.map((goal) => (
+            <div key={goal.goal} className="rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{goal.goal}</span>
+                <Badge variant={goalStatusVariant[goal.status] ?? "outline"}>
+                  {t(`report.goals.status.${goal.status}`)}
+                </Badge>
+              </div>
+              {goal.evidence ? (
+                <p className="mt-1 text-xs text-muted-foreground">“{goal.evidence}”</p>
+              ) : null}
+            </div>
+          ))}
+          {!goalCompletion.length ? (
+            <p className="text-sm text-muted-foreground">{t("report.goals.empty")}</p>
+          ) : null}
+        </CardContent>
+      </Card>
+      {rubricScores.length ? (
+        <Card className="rounded-lg">
+          <CardHeader>
+            <CardTitle>{t("report.rubric.title")}</CardTitle>
+            <CardDescription>{t("report.rubric.description")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {rubricScores.map((dimension) => (
+              <div key={dimension.name} className="flex flex-col gap-1">
+                <Progress value={Math.min(100, dimension.score)}>
+                  <ProgressLabel>{dimension.name}</ProgressLabel>
+                  <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+                    {dimension.score}
+                  </span>
+                </Progress>
+                <p className="text-xs text-muted-foreground">
+                  {t("report.rubric.weight", { weight: String(dimension.weight) })}
+                  {dimension.evidence ? ` · ${dimension.evidence}` : ""}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>{t("report.targetPhrases.title")}</CardTitle>
+          <CardDescription>{t("report.targetPhrases.description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {targetPhraseUsage.map((phrase) => (
+            <div
+              key={phrase.phrase}
+              className="flex items-center justify-between gap-2 rounded-lg border p-3"
+            >
+              <span className="text-sm">{phrase.phrase}</span>
+              <Badge variant={phrase.used ? "default" : "outline"}>
+                {phrase.used ? t("report.targetPhrases.used") : t("report.targetPhrases.unused")}
+              </Badge>
+            </div>
+          ))}
+          {!targetPhraseUsage.length ? (
+            <p className="text-sm text-muted-foreground">{t("report.targetPhrases.empty")}</p>
+          ) : null}
+        </CardContent>
+      </Card>
       <Card className="rounded-lg">
         <CardHeader>
           <CardTitle>{t("report.transcript.title")}</CardTitle>

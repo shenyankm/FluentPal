@@ -72,6 +72,32 @@ export type Report = {
   top_corrections: Record<string, unknown>[];
   recommended_phrases: string[];
   next_actions: string[];
+  rubric_id?: string | null;
+  rubric_scores?: RubricScore[];
+  goal_completion?: GoalCompletion[];
+  target_phrase_usage?: TargetPhraseUsage[];
+};
+
+export type RubricScore = {
+  name: string;
+  weight: number;
+  score: number;
+  evidence: string;
+};
+
+export type GoalStatus = "completed" | "partial" | "missed";
+
+export type GoalCompletion = {
+  goal: string;
+  status: GoalStatus;
+  evidence: string;
+};
+
+export type TargetPhraseUsage = {
+  phrase: string;
+  translation: string;
+  used: boolean;
+  evidence: string;
 };
 
 export type Turn = {
