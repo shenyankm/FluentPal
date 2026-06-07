@@ -113,7 +113,7 @@ jobs:
         run: pnpm frontend:test:coverage
 
   e2e:
-    name: E2E core smoke
+    name: E2E smoke suite
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
