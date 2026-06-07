@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PracticeRoom } from "@/components/PracticeRoom";
 import { I18nProvider } from "@/i18n/provider";
-import { endSession, getToken } from "@/lib/api";
+import { endSession } from "@/lib/api";
 
 const push = vi.fn();
 let sessionId = "demo-session";
@@ -19,12 +19,10 @@ vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {
     ...actual,
-    getToken: vi.fn(),
     endSession: vi.fn(),
   };
 });
 
-const mockGetToken = vi.mocked(getToken);
 const mockEndSession = vi.mocked(endSession);
 
 function renderRoom() {
@@ -44,7 +42,6 @@ describe("PracticeRoom", () => {
 
   beforeEach(() => {
     push.mockReset();
-    mockGetToken.mockReset();
     mockEndSession.mockReset();
     sessionId = "demo-session";
   });
@@ -59,8 +56,6 @@ describe("PracticeRoom", () => {
   });
 
   it("switches to demo mode when connecting without a live socket", () => {
-    mockGetToken.mockReturnValue(null);
-
     renderRoom();
 
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));

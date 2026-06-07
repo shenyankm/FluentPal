@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     session_cookie_samesite: str = "lax"
 
-    database_url: str = "sqlite:///./fluentpal.db"
+    database_url: str = "postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal"
     # Local/dev bootstrap: apply Alembic migrations on startup so the app is
     # runnable without a separate command. Set to false in production, where the
     # schema must be migrated explicitly via ``alembic upgrade head``.
@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     aliyun_bailian_endpoint: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     aliyun_bailian_text_model: str = "qwen-plus"
     aliyun_bailian_speech_model: str = "qwen3-asr-flash-realtime"
+    # Audio-capable model used for inline base64 transcription over the
+    # OpenAI-compatible /chat/completions endpoint. The realtime/ASR-flash model
+    # ids reject inline chat input, so this defaults to a Qwen-Omni model.
+    aliyun_bailian_asr_model: str = "qwen3-omni-flash"
     aliyun_bailian_realtime_model: str = "qwen3.5-omni-flash-realtime"
 
     aliyun_oss_endpoint: str | None = None

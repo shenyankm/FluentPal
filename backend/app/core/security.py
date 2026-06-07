@@ -91,7 +91,5 @@ def set_session_cookies(response: Response, access_token: str, refresh_token: st
 
 def clear_session_cookies(response: Response) -> None:
     settings = get_settings()
-    base = _cookie_kwargs(settings)
-    base.pop("max_age", None)
     response.delete_cookie(settings.session_cookie_name, path="/", domain=settings.session_cookie_domain)
     response.delete_cookie(settings.refresh_cookie_name, path="/", domain=settings.session_cookie_domain)

@@ -5,12 +5,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.ai.bailian import BailianClient
+from backend.app.ai.bailian import REPORT_SYSTEM_PROMPT, BailianClient
 from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, next_turn_index, scalar_first, scalars_all, serialize_many
 from backend.app.core.config import get_settings
-from backend.app.core.security import create_realtime_token
-from backend.app.db.models import AudioAsset, ConversationTurn, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
+from backend.app.core.security import create_realtime_token as issue_realtime_access_token
+from backend.app.db.models import AudioAsset, ConversationTurn, ModelCallLog, PracticeSession, PronunciationAssessment, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
 from backend.app.db.session import get_db
 from backend.app.schemas import (
     APIEnvelope,
@@ -36,7 +36,9 @@ async def create_practice_session(payload: PracticeSessionIn, current_user: Anno
     await db.flush()
     add_audit(db, current_user, "practice.session.create", "practice_session", session.id)
     await db.commit()
-    data = CreateSessionOut(session=PracticeSessionOut.model_validate(session), ws_url=f"/ws/practice/{session.id}", client_session_token=create_realtime_token(current_user.id, current_user.role))
+    data = CreateSessionOut(
+        session=PracticeSessionOut.model_validate(session), ws_url=f"/ws/practice/{session.id}", client_session_token=issue_realtime_access_token(current_user.id, current_user.role)
+    )
     return envelope(data.model_dump(mode="json"))
 
 
@@ -44,9 +46,10 @@ async def create_practice_session(payload: PracticeSessionIn, current_user: Anno
 async def issue_realtime_token(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)], session_id: str | None = None) -> APIEnvelope:
     if session_id:
         await ensure_session_owner(db, session_id, current_user)
-    minutes = 10
-    token = create_realtime_token(current_user.id, current_user.role, expires_minutes=minutes)
-    data = RealtimeTokenOut(client_session_token=token, expires_in_sec=minutes * 60, ws_base_url="/ws/practice")
+    expires_minutes = 10
+    data = RealtimeTokenOut(
+        client_session_token=issue_realtime_access_token(current_user.id, current_user.role, expires_minutes=expires_minutes), expires_in_sec=expires_minutes * 60, ws_base_url="/ws/practice"
+    )
     return envelope(data.model_dump(mode="json"))
 
 
@@ -157,16 +160,27 @@ async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) 
         return cast(SessionReport, existing)
     turns = await scalars_all(db, select(ConversationTurn).where(ConversationTurn.session_id == session.id).order_by(ConversationTurn.turn_index))
     transcript = "\n".join(f"{turn.speaker}: {turn.text}" for turn in turns)
-    report_json = await BailianClient().chat_json(
+    report_json, status = await BailianClient().chat_contract(
         purpose="report",
-        messages=[{"role": "system", "content": "Return a JSON English speaking practice report."}, {"role": "user", "content": transcript or "No transcript available."}],
+        messages=[
+            {"role": "system", "content": REPORT_SYSTEM_PROMPT},
+            {"role": "user", "content": f"Practice transcript:\n{transcript or 'No transcript available.'}"},
+        ],
     )
+    dimension_scores = dict(report_json.get("dimension_scores", {}))
+    pronunciation = await scalar_first(
+        db,
+        select(PronunciationAssessment).where(PronunciationAssessment.session_id == session.id).order_by(PronunciationAssessment.created_at.desc()),
+    )
+    if pronunciation is not None:
+        dimension_scores["pronunciation"] = float(pronunciation.score)
+
     report = SessionReport(
         user_id=user.id,
         session_id=session.id,
         overall_score=float(report_json.get("overall_score", 78)),
         cefr_estimate=str(report_json.get("cefr_estimate", "B1")),
-        dimension_scores=report_json.get("dimension_scores", {}),
+        dimension_scores=dimension_scores,
         summary_zh=str(report_json.get("summary_zh", "")),
         summary_en=str(report_json.get("summary_en", "")),
         strengths=report_json.get("strengths", []),
@@ -176,6 +190,15 @@ async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) 
         next_actions=report_json.get("next_actions", []),
     )
     db.add(report)
+    db.add(
+        ModelCallLog(
+            user_id=user.id,
+            session_id=session.id,
+            model_name=get_settings().aliyun_bailian_text_model,
+            call_type="report",
+            status=status,
+        )
+    )
     for phrase in report.recommended_phrases[:3]:
         db.add(VocabularyItem(user_id=user.id, phrase=phrase, example_sentence=phrase))
     return report

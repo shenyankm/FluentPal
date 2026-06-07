@@ -1,7 +1,76 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildSessionPayload, defaultSessionConfig, wsUrl } from "@/lib/api";
+import { apiFetch, buildSessionPayload, defaultSessionConfig, wsUrl } from "@/lib/api";
 import type { Scenario } from "@/types/api";
+
+function mockResponse(body: string, ok: boolean): Response {
+  return {
+    ok,
+    status: ok ? 200 : 500,
+    text: async () => body,
+    json: async () => JSON.parse(body),
+  } as unknown as Response;
+}
+
+describe("apiFetch error handling", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("extracts the detail field from a JSON error body", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => mockResponse(JSON.stringify({ detail: "audio_asset_not_found" }), false)),
+    );
+
+    await expect(apiFetch("/api/v1/pronunciation/assess")).rejects.toThrow("audio_asset_not_found");
+  });
+
+  it("falls back to the raw body when it is not JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => mockResponse("Internal Server Error", false)),
+    );
+
+    await expect(apiFetch("/api/v1/pronunciation/assess")).rejects.toThrow("Internal Server Error");
+  });
+
+  it("falls back to the raw body when the JSON has no string detail", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => mockResponse(JSON.stringify({ detail: { code: 1 } }), false)),
+    );
+
+    await expect(apiFetch("/api/v1/pronunciation/assess")).rejects.toThrow(
+      JSON.stringify({ detail: { code: 1 } }),
+    );
+  });
+
+  it("returns the envelope data on success", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => mockResponse(JSON.stringify({ data: { score: 88 } }), true)),
+    );
+
+    await expect(apiFetch("/api/v1/pronunciation/assess")).resolves.toEqual({ score: 88 });
+  });
+
+  it("sends HttpOnly cookie credentials without bearer headers", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      void input;
+      void init;
+      return mockResponse(JSON.stringify({ data: { ok: true } }), true);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/history");
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.credentials).toBe("include");
+    const headers = init?.headers as Headers;
+    expect(headers.get("Authorization")).toBeNull();
+  });
+});
 
 describe("wsUrl", () => {
   it("converts the configured HTTP API base to a WebSocket URL", () => {

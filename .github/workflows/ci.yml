@@ -176,9 +176,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 
-      - name: Run backend migrations and tests
+      - name: Run backend tests
         if: steps.detect.outputs.present == 'true'
         shell: bash
-        run: |
-          python -m alembic -c backend/alembic.ini upgrade head
-          python -m pytest backend/app/tests
+        run: python -m pytest backend/app/tests

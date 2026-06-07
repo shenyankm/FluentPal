@@ -157,6 +157,27 @@ def test_realtime_token_is_rejected_by_rest_endpoint() -> None:
         assert client.get("/api/v1/me").status_code == 401
 
 
+def test_realtime_token_endpoint_issues_short_lived_ws_scope() -> None:
+    settings = get_settings()
+    with make_client() as client:
+        login = client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
+        user_id = login.json()["data"]["user"]["id"]
+
+        issued = client.post("/api/v1/realtime/token")
+        assert issued.status_code == 200, issued.text
+        data = issued.json()["data"]
+        assert data["expires_in_sec"] == 600
+        assert data["ws_base_url"] == "/ws/practice"
+
+        payload = jwt.decode(data["client_session_token"], settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        assert payload["sub"] == user_id
+        assert payload["scope"] == "realtime"
+
+        client.cookies.clear()
+        me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {data['client_session_token']}"})
+        assert me.status_code == 401, me.text
+
+
 def test_websocket_authenticates_with_session_cookie() -> None:
     with make_client() as client:
         client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
