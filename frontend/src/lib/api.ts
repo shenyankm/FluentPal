@@ -5,6 +5,7 @@ import type {
   LearningPathResponse,
   MistakeItem,
   PracticeSession,
+  Recommendation,
   Report,
   Scenario,
   ScenarioPhrase,
@@ -228,6 +229,10 @@ export async function mistakes(): Promise<MistakeItem[]> {
 
 export async function vocabulary(): Promise<VocabularyItem[]> {
   return apiFetch<VocabularyItem[]>("/api/v1/vocabulary");
+}
+
+export async function recommendations(): Promise<Recommendation> {
+  return apiFetch<Recommendation>("/api/v1/recommendations");
 }
 
 export function wsUrl(path: string, token?: string): string {
