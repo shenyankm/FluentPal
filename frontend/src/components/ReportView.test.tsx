@@ -138,6 +138,66 @@ describe("ReportView", () => {
     expect(screen.getByText("Generating report...")).toBeTruthy();
   });
 
+  it("renders rubric dimensions, goal statuses, and phrase usage when present", async () => {
+    const rubricReport: Report = {
+      ...report,
+      rubric_id: "rubric-1",
+      rubric_dimension_scores: [
+        {
+          name: "grammar",
+          weight: 0.5,
+          score: 78,
+          description: "Accurate grammar",
+          evidence: ["I goes -> I go"],
+        },
+      ],
+      goal_completions: [
+        { goal: "use STAR structure", status: "completed", evidence: ["I used STAR."] },
+        { goal: "discuss budget", status: "missed", evidence: [] },
+      ],
+      phrase_usage: [
+        {
+          text: "Let me give you a concrete example.",
+          translation: "",
+          used: true,
+          evidence: "Let me give you a concrete example.",
+        },
+        { text: "Could you clarify that?", translation: "", used: false, evidence: "" },
+      ],
+    };
+    mockReport.mockResolvedValueOnce(rubricReport);
+    mockTurns.mockResolvedValueOnce([]);
+    mockAudioAssets.mockResolvedValueOnce([]);
+
+    renderReport();
+
+    // Rubric dimension section with evidence snippet.
+    expect(await screen.findByText("Rubric dimension scores")).toBeTruthy();
+    expect(screen.getByText(/I goes -> I go/)).toBeTruthy();
+    // Goal completion statuses.
+    expect(screen.getByText("use STAR structure")).toBeTruthy();
+    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.getByText("Missed")).toBeTruthy();
+    // Target phrase usage.
+    expect(screen.getByText("Target phrase usage")).toBeTruthy();
+    expect(screen.getByText("Used")).toBeTruthy();
+    expect(screen.getByText("Not yet used")).toBeTruthy();
+  });
+
+  it("shows the goals empty state and hides rubric/phrase sections without rubric data", async () => {
+    mockReport.mockResolvedValueOnce(report);
+    mockTurns.mockResolvedValueOnce([]);
+    mockAudioAssets.mockResolvedValueOnce([]);
+
+    renderReport();
+
+    // The no-rubric report still renders the goals card with an empty state.
+    expect(await screen.findByText("No scenario goals were set for this session.")).toBeTruthy();
+    // Rubric and phrase-usage sections are absent when their data is empty.
+    expect(screen.queryByText("Rubric dimension scores")).toBeNull();
+    expect(screen.queryByText("Target phrase usage")).toBeNull();
+  });
+
   it("renders the built-in demo report without calling the API", async () => {
     sessionId = "demo-session";
 
