@@ -39,11 +39,16 @@ from backend.app.db.models import (
     ModelCallLog,
     PracticeSession,
     PronunciationAssessment,
+    Rubric,
+    RubricDimension,
+    Scenario,
+    ScenarioPhrase,
     SessionReport,
     TranscriptSegment,
     VocabularyItem,
 )
 from backend.app.db.session import AsyncSessionLocal
+from backend.app.services.rubric_scoring import RubricContext, build_rubric_evaluation
 
 logger = logging.getLogger("backend.app.services.report_jobs")
 
@@ -172,6 +177,36 @@ async def _mark_enqueue_degraded(db: AsyncSession, session_id: str) -> None:
         await db.rollback()
 
 
+async def _load_rubric_context(db: AsyncSession, scenario_id: str | None) -> RubricContext | None:
+    """Load the scenario's active rubric, dimensions, goals, and target phrases.
+
+    Returns ``None`` when the session has no scenario, the scenario has no active
+    rubric, or the rubric has no dimensions. The caller treats ``None`` as "no
+    rubric available" and keeps the generic fallback so report generation never
+    fails for missing rubric data.
+    """
+
+    if not scenario_id:
+        return None
+    scenario = await db.get(Scenario, scenario_id)
+    if scenario is None:
+        return None
+    rubric = (await db.execute(select(Rubric).where(Rubric.scenario_id == scenario_id, Rubric.is_active.is_(True)).order_by(Rubric.created_at))).scalars().first()
+    if rubric is None:
+        return None
+    dimensions = list((await db.execute(select(RubricDimension).where(RubricDimension.rubric_id == rubric.id).order_by(RubricDimension.created_at))).scalars().all())
+    if not dimensions:
+        return None
+    phrases = list((await db.execute(select(ScenarioPhrase).where(ScenarioPhrase.scenario_id == scenario_id).order_by(ScenarioPhrase.created_at))).scalars().all())
+    return RubricContext(
+        rubric_id=rubric.id,
+        rubric_title=rubric.title,
+        dimensions=[{"name": dim.name, "weight": dim.weight, "description": dim.description} for dim in dimensions],
+        goals=list(scenario.goals or []),
+        target_phrases=[{"text": phrase.text, "translation": phrase.translation} for phrase in phrases],
+    )
+
+
 async def _collect_analysis_input(db: AsyncSession, session_id: str) -> dict[str, Any]:
     """Gather turns, transcripts, audio, corrections, and pronunciation metrics."""
 
@@ -272,8 +307,10 @@ async def run_report_job(session_id: str) -> SessionReport | None:
 
         try:
             analysis = await _collect_analysis_input(db, session_id)
+            rubric_context = await _load_rubric_context(db, session.scenario_id)
             report_json, status = await BailianClient().chat_contract(purpose="report", messages=_analysis_messages(analysis))
             _apply_report_json(report, report_json)
+            _apply_rubric_evaluation(report, rubric_context, report_json, analysis)
             report.status = STATUS_READY
             report.error = None
             _add_recommended_vocabulary(db, report)
@@ -310,6 +347,56 @@ def _apply_report_json(report: SessionReport, report_json: dict[str, Any]) -> No
     report.top_corrections = report_json.get("top_corrections", [])
     report.recommended_phrases = report_json.get("recommended_phrases", [])
     report.next_actions = report_json.get("next_actions", [])
+
+
+def _apply_rubric_evaluation(
+    report: SessionReport,
+    context: RubricContext | None,
+    report_json: dict[str, Any],
+    analysis: dict[str, Any],
+) -> None:
+    """Layer rubric-aware scores onto the report, preserving the generic fallback.
+
+    When the scenario has an active rubric (``context`` is not ``None``) this
+    records per-dimension scores with evidence, goal completion statuses, and
+    target-phrase usage, and replaces the headline ``overall_score`` /
+    ``dimension_scores`` with rubric-weighted values. When ``context`` is
+    ``None`` the generic dimensions written by :func:`_apply_report_json` are
+    left untouched, so missing rubric data never changes the existing behaviour.
+    """
+
+    if context is None or not context.has_rubric:
+        report.rubric_id = None
+        report.rubric_dimension_scores = []
+        report.goal_completions = []
+        report.phrase_usage = []
+        return
+
+    generic_scores = report_json.get("dimension_scores", {}) or {}
+    evaluation = build_rubric_evaluation(
+        context,
+        generic_scores=generic_scores,
+        turns=analysis.get("turns", []),
+        corrections=analysis.get("corrections", []),
+    )
+    report.rubric_id = evaluation["rubric_id"]
+    report.rubric_dimension_scores = evaluation["rubric_dimension_scores"]
+    report.goal_completions = evaluation["goal_completions"]
+    report.phrase_usage = evaluation["phrase_usage"]
+
+    # Replace the headline dimension scores with the rubric dimensions so the
+    # report's primary numbers reflect the scenario's rubric, not the generic
+    # set. The weighted overall (when available) becomes the headline score.
+    report.dimension_scores = {item["name"]: item["score"] for item in evaluation["rubric_dimension_scores"]}
+    if evaluation["overall_score"] is not None:
+        report.overall_score = float(evaluation["overall_score"])
+
+    # Surface unused target phrases as recommended phrases so the learner sees
+    # what to practise next, without dropping the model's own suggestions.
+    unused = [item["text"] for item in evaluation["phrase_usage"] if not item["used"]]
+    if unused:
+        merged = list(dict.fromkeys([*unused, *report.recommended_phrases]))
+        report.recommended_phrases = merged
 
 
 def _add_recommended_vocabulary(db: AsyncSession, report: SessionReport) -> None:

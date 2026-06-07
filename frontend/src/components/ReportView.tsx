@@ -12,7 +12,20 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useI18n } from "@/i18n";
 import type { TranslationKey } from "@/i18n";
 import { mediaUrl, sessionAudioAssets, sessionReport, sessionTurns } from "@/lib/api";
-import type { AudioAsset, Report, Turn } from "@/types/api";
+import type { AudioAsset, GoalStatus, Report, Turn } from "@/types/api";
+
+/**
+ * Maps a goal completion status onto a localized label key and Badge variant so
+ * the report can show, at a glance, which scenario goals were met.
+ */
+const GOAL_STATUS_META: Record<
+  GoalStatus,
+  { labelKey: TranslationKey; variant: "default" | "secondary" | "outline" }
+> = {
+  completed: { labelKey: "report.goals.status.completed", variant: "default" },
+  partial: { labelKey: "report.goals.status.partial", variant: "secondary" },
+  missed: { labelKey: "report.goals.status.missed", variant: "outline" },
+};
 
 const KNOWN_DIMENSIONS = [
   "fluency",
@@ -154,6 +167,9 @@ export function ReportView() {
     locale === "zh-CN"
       ? report.summary_zh || report.summary_en
       : report.summary_en || report.summary_zh;
+  const rubricDimensions = report.rubric_dimension_scores ?? [];
+  const goalCompletions = report.goal_completions ?? [];
+  const phraseUsage = report.phrase_usage ?? [];
   const speakerLabels: Record<string, string> = {
     ai: t("practiceRoom.speaker.ai"),
     system: t("practiceRoom.speaker.system"),
@@ -236,6 +252,80 @@ export function ReportView() {
           </CardContent>
         </Card>
       </div>
+      {rubricDimensions.length ? (
+        <Card className="rounded-lg" data-testid="rubric-dimensions">
+          <CardHeader>
+            <CardTitle>{t("report.rubric.title")}</CardTitle>
+            <CardDescription>{t("report.rubric.description")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {rubricDimensions.map((dimension) => (
+              <div key={dimension.name} className="flex flex-col gap-1">
+                <Progress value={Math.min(100, dimension.score)}>
+                  <ProgressLabel>{dimensionLabel(dimension.name, t)}</ProgressLabel>
+                  <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+                    {dimension.score} · {t("report.rubric.weight", { weight: dimension.weight })}
+                  </span>
+                </Progress>
+                {dimension.evidence.length ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("report.rubric.evidence")}: {dimension.evidence.join("; ")}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+      <Card className="rounded-lg" data-testid="goal-completions">
+        <CardHeader>
+          <CardTitle>{t("report.goals.title")}</CardTitle>
+          <CardDescription>{t("report.goals.description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {goalCompletions.length ? (
+            goalCompletions.map((goal) => {
+              const meta = GOAL_STATUS_META[goal.status];
+              return (
+                <div key={goal.goal} className="rounded-lg border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm">{goal.goal}</span>
+                    <Badge variant={meta.variant}>{t(meta.labelKey)}</Badge>
+                  </div>
+                  {goal.evidence.length ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {goal.evidence.join(" · ")}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("report.goals.empty")}</p>
+          )}
+        </CardContent>
+      </Card>
+      {phraseUsage.length ? (
+        <Card className="rounded-lg" data-testid="phrase-usage">
+          <CardHeader>
+            <CardTitle>{t("report.phrases.usage.title")}</CardTitle>
+            <CardDescription>{t("report.phrases.usage.description")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {phraseUsage.map((phrase) => (
+              <div
+                key={phrase.text}
+                className="flex items-center justify-between gap-2 rounded-lg border p-3"
+              >
+                <span className="text-sm">{phrase.text}</span>
+                <Badge variant={phrase.used ? "default" : "outline"}>
+                  {phrase.used ? t("report.phrases.usage.used") : t("report.phrases.usage.unused")}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
       <Card className="rounded-lg">
         <CardHeader>
           <CardTitle>{t("report.transcript.title")}</CardTitle>

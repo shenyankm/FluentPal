@@ -76,6 +76,29 @@ export type Correction = {
 
 export type ReportStatus = "pending" | "ready" | "failed";
 
+export type GoalStatus = "completed" | "partial" | "missed";
+
+export type RubricDimensionScore = {
+  name: string;
+  weight: number;
+  score: number;
+  description: string;
+  evidence: string[];
+};
+
+export type GoalCompletion = {
+  goal: string;
+  status: GoalStatus;
+  evidence: string[];
+};
+
+export type PhraseUsage = {
+  text: string;
+  translation: string;
+  used: boolean;
+  evidence: string;
+};
+
 export type Report = {
   id: string;
   session_id: string;
@@ -91,6 +114,10 @@ export type Report = {
   top_corrections: Record<string, unknown>[];
   recommended_phrases: string[];
   next_actions: string[];
+  rubric_id?: string | null;
+  rubric_dimension_scores?: RubricDimensionScore[];
+  goal_completions?: GoalCompletion[];
+  phrase_usage?: PhraseUsage[];
 };
 
 export type Turn = {

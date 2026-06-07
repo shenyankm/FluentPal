@@ -110,6 +110,14 @@ class SessionReport(Base, TimestampMixin):
     top_corrections: Mapped[list[dict]] = mapped_column(JSON, default=list)
     recommended_phrases: Mapped[list[str]] = mapped_column(JSON, default=list)
     next_actions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Rubric-aware scoring (#22). ``rubric_id`` records which scenario rubric was
+    # applied (``None`` when the generic fallback ran). The JSON columns hold the
+    # per-dimension scores with evidence, goal completion statuses, and target
+    # phrase usage so the report reflects the scenario instead of generic scores.
+    rubric_id: Mapped[str | None] = mapped_column(ForeignKey("rubrics.id", ondelete="SET NULL"), nullable=True)
+    rubric_dimension_scores: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    goal_completions: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    phrase_usage: Mapped[list[dict]] = mapped_column(JSON, default=list)
 
 
 class AudioAsset(Base, TimestampMixin):

@@ -360,6 +360,77 @@ def test_load_or_create_report_reraises_when_row_absent_after_conflict(monkeypat
     assert fake_db.rolled_back, "conflict path must roll back before re-reading"
 
 
+def test_rubric_backed_report_includes_dimensions_goals_and_phrases() -> None:
+    """A scenario with an active rubric yields rubric-aware report fields.
+
+    The seeded scenarios each carry an active rubric with weighted dimensions,
+    goals, and target phrases, so the local-fallback report must surface
+    rubric-dimension scores (with the rubric's dimension names), goal completion
+    statuses, and target-phrase usage entries.
+    """
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        end = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+        assert end.status_code == 200, end.text
+        data = end.json()["data"]
+        assert data["status"] == "ready"
+
+        # Rubric was applied: the rubric id is recorded and dimension scores use
+        # the rubric's dimension names (e.g. pronunciation/fluency/grammar).
+        assert data["rubric_id"]
+        names = {item["name"] for item in data["rubric_dimension_scores"]}
+        assert {"pronunciation", "fluency", "grammar", "vocabulary", "interaction"}.issubset(names)
+        for item in data["rubric_dimension_scores"]:
+            assert "score" in item and "weight" in item and "evidence" in item
+        # The headline dimension scores now mirror the rubric dimensions.
+        assert set(data["dimension_scores"]).issuperset({"pronunciation", "fluency"})
+
+        # Goal completion statuses are present for each seeded scenario goal.
+        assert data["goal_completions"]
+        statuses = {item["status"] for item in data["goal_completions"]}
+        assert statuses.issubset({"completed", "partial", "missed"})
+
+        # Target-phrase usage is surfaced for each seeded scenario phrase.
+        assert data["phrase_usage"]
+        phrase_texts = {item["text"] for item in data["phrase_usage"]}
+        assert "Let me give you a concrete example." in phrase_texts
+        # Unused target phrases are merged into recommended phrases.
+        assert any(not item["used"] for item in data["phrase_usage"])
+
+
+def test_no_rubric_falls_back_to_generic_dimensions(monkeypatch: Any) -> None:
+    """A scenario without an active rubric still produces a ready report.
+
+    With no rubric available the report keeps the generic dimension scores and
+    leaves the rubric-aware fields empty, proving missing rubric data never
+    fails report generation.
+    """
+
+    async def _no_rubric(db: Any, scenario_id: Any) -> None:
+        return None
+
+    monkeypatch.setattr(report_jobs, "_load_rubric_context", _no_rubric)
+
+    with make_client() as client:
+        headers = auth_headers(client)
+        session_id = _new_session(client, headers)
+        end = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
+        assert end.status_code == 200, end.text
+        data = end.json()["data"]
+
+        assert data["status"] == "ready"
+        # Generic dimensions remain (the fallback set from the model contract).
+        assert data["overall_score"] > 0
+        assert data["dimension_scores"]
+        assert "task_completion" in data["dimension_scores"]
+        # Rubric-aware fields are empty when no rubric exists.
+        assert data["rubric_id"] is None
+        assert data["rubric_dimension_scores"] == []
+        assert data["goal_completions"] == []
+        assert data["phrase_usage"] == []
+
+
 class _NoOpRedis:
     def rpush(self, name: str, value: str) -> int:
         return 1
