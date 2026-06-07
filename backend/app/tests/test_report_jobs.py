@@ -90,10 +90,10 @@ def test_failed_job_is_recorded_and_retry_is_idempotent(monkeypatch: Any) -> Non
         end = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
         assert end.json()["data"]["status"] == "pending"
 
-        async def _boom(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        async def _boom(*args: Any, **kwargs: Any) -> tuple[dict[str, Any], str]:
             raise RuntimeError("analysis_provider_down")
 
-        monkeypatch.setattr(report_jobs.BailianClient, "chat_json", _boom)
+        monkeypatch.setattr(report_jobs.BailianClient, "chat_contract", _boom)
         failed = asyncio.run(report_jobs.run_report_job(session_id))
         assert failed is not None
         assert failed.status == "failed"
@@ -182,10 +182,10 @@ def test_failed_job_stops_after_max_attempts(monkeypatch: Any) -> None:
         end = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
         assert end.json()["data"]["status"] == "pending"
 
-        async def _boom(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        async def _boom(*args: Any, **kwargs: Any) -> tuple[dict[str, Any], str]:
             raise RuntimeError("analysis_provider_down")
 
-        monkeypatch.setattr(report_jobs.BailianClient, "chat_json", _boom)
+        monkeypatch.setattr(report_jobs.BailianClient, "chat_contract", _boom)
 
         # Each processing try increments attempts until the cap is reached.
         for expected in range(1, cap + 1):
@@ -233,12 +233,15 @@ def test_enqueue_failure_logs_warning_and_degrades_to_local(monkeypatch: Any, ca
         # so attach caplog's handler directly to the service logger.
         service_logger = logging.getLogger("backend.app.services.report_jobs")
         service_logger.disabled = False
+        old_propagate = service_logger.propagate
+        service_logger.propagate = False
         service_logger.addHandler(caplog.handler)
         try:
             with caplog.at_level(logging.WARNING, logger="backend.app.services.report_jobs"):
                 response = client.patch(f"/api/v1/practice/sessions/{session_id}/end", headers=headers)
         finally:
             service_logger.removeHandler(caplog.handler)
+            service_logger.propagate = old_propagate
 
         assert response.status_code == 200, response.text
         # User-facing flow stays alive: the local fallback completed the report.
