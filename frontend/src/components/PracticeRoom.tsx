@@ -35,7 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n, type TranslationKey } from "@/i18n";
-import { endSession, getToken, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
+import { endSession, mediaUrl, uploadSessionAudio, wsUrl } from "@/lib/api";
 import {
   AudioPlaybackQueue,
   SilenceCommitDetector,
@@ -155,8 +155,10 @@ export function PracticeRoom() {
     }
   }
 
-  function openSocket(token: string) {
-    const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`, token));
+  function openSocket() {
+    // Authentication rides on the HttpOnly session cookie sent with the handshake;
+    // no browser-readable token is placed in the URL.
+    const ws = new WebSocket(wsUrl(`/ws/practice/${params.sessionId}`));
     socket.current = ws;
     ws.onopen = () => {
       reconnectAttempts.current = 0;
@@ -179,19 +181,18 @@ export function PracticeRoom() {
         { speaker: "system", text: "", textKey: "practiceRoom.system.reconnecting" },
       ]);
       const delay = Math.min(4000, 500 * 2 ** (reconnectAttempts.current - 1));
-      reconnectTimer.current = setTimeout(() => openSocket(token), delay);
+      reconnectTimer.current = setTimeout(() => openSocket(), delay);
     };
   }
 
   function connect() {
-    const token = getToken();
-    if (!token || params.sessionId === "demo-session") {
+    if (params.sessionId === "demo-session") {
       setStatusKey("practiceRoom.status.demoMode");
       return;
     }
     intentionalClose.current = false;
     reconnectAttempts.current = 0;
-    openSocket(token);
+    openSocket();
   }
 
   async function saveRecording(blob: Blob) {

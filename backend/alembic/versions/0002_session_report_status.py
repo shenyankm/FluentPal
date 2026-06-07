@@ -1,7 +1,7 @@
 """add status, error, attempts to session_reports
 
 Revision ID: 0002_session_report_status
-Revises: 0002_pron_assessment_audio
+Revises: 0002_refresh_sessions
 Create Date: 2026-06-06
 
 This revision adds the async-report-job columns (``status``, ``error``,
@@ -16,9 +16,9 @@ this revision runs the columns already exist and an unconditional ``add_column``
 would fail with a duplicate-column error. We therefore inspect the live table
 and only add a column when it is missing (and only drop it when present).
 
-After merging the latest main branch, ``0002_pron_assessment_audio`` is the
-current head. This revision follows it so ``alembic upgrade head`` has a single
-linear target while the guards keep the migration idempotent across existing
+After merging the latest main branch, ``0002_refresh_sessions`` is the current
+head. This revision follows it so ``alembic upgrade head`` has a single linear
+target while the guards keep the migration idempotent across existing
 create-all test databases.
 """
 
@@ -26,7 +26,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0002_session_report_status"
-down_revision = "0002_pron_assessment_audio"
+down_revision = "0002_refresh_sessions"
 branch_labels = None
 depends_on = None
 

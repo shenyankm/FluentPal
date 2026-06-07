@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { getToken } from "@/lib/api";
-
 export type AsyncResource<T> = {
   data: T | null;
   loading: boolean;
@@ -32,11 +30,6 @@ export function useAsyncResource<T>(loader: () => Promise<T>): AsyncResource<T> 
   loaderRef.current = loader;
 
   useEffect(() => {
-    if (!getToken()) {
-      setState({ data: null, loading: false, error: null });
-      return;
-    }
-
     let active = true;
     setState({ data: null, loading: true, error: null });
 

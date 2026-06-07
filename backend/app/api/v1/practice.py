@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, next_turn_index, scalar_first, scalars_all, serialize_many
 from backend.app.core.config import get_settings
-from backend.app.core.security import create_access_token
+from backend.app.core.security import create_realtime_token as issue_realtime_access_token
 from backend.app.db.models import AudioAsset, ConversationTurn, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, utcnow
 from backend.app.db.session import get_db
 from backend.app.schemas import (
@@ -36,16 +36,20 @@ async def create_practice_session(payload: PracticeSessionIn, current_user: Anno
     await db.flush()
     add_audit(db, current_user, "practice.session.create", "practice_session", session.id)
     await db.commit()
-    data = CreateSessionOut(session=PracticeSessionOut.model_validate(session), ws_url=f"/ws/practice/{session.id}", client_session_token=create_access_token(current_user.id, current_user.role))
+    data = CreateSessionOut(
+        session=PracticeSessionOut.model_validate(session), ws_url=f"/ws/practice/{session.id}", client_session_token=issue_realtime_access_token(current_user.id, current_user.role)
+    )
     return envelope(data.model_dump(mode="json"))
 
 
 @router.post("/realtime/token", response_model=APIEnvelope)
-async def create_realtime_token(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)], session_id: str | None = None) -> APIEnvelope:
+async def issue_realtime_token(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)], session_id: str | None = None) -> APIEnvelope:
     if session_id:
         await ensure_session_owner(db, session_id, current_user)
-    settings = get_settings()
-    data = RealtimeTokenOut(client_session_token=create_access_token(current_user.id, current_user.role), expires_in_sec=settings.access_token_expire_minutes * 60, ws_base_url="/ws/practice")
+    expires_minutes = 10
+    data = RealtimeTokenOut(
+        client_session_token=issue_realtime_access_token(current_user.id, current_user.role, expires_minutes=expires_minutes), expires_in_sec=expires_minutes * 60, ws_base_url="/ws/practice"
+    )
     return envelope(data.model_dump(mode="json"))
 
 
