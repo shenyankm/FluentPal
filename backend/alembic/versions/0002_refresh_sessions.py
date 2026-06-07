@@ -1,7 +1,7 @@
 """add refresh_sessions table
 
 Revision ID: 0002_refresh_sessions
-Revises: 0001_initial_v1_schema
+Revises: 0002_pron_assessment_audio
 Create Date: 2026-06-06
 
 This revision provides an explicit, idempotent migration path for the
@@ -14,16 +14,17 @@ top of that create_all output. To stay safe in both worlds, this migration
 guards every DDL operation with an inspector check: it creates the table only
 when it is missing and drops it only when it is present.
 
-Once PR #48 converts ``0001`` to an explicit-schema migration (no create_all),
-the guard becomes a no-op safety net and this revision performs the real
-``refresh_sessions`` creation on a clean database.
+After merging the latest main branch, ``0002_pron_assessment_audio`` is the
+current head. This revision follows it so ``alembic upgrade head`` has a single
+linear target while the guard remains a no-op safety net for existing
+create-all test databases.
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0002_refresh_sessions"
-down_revision = "0001_initial_v1_schema"
+down_revision = "0002_pron_assessment_audio"
 branch_labels = None
 depends_on = None
 
