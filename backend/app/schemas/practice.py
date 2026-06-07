@@ -91,6 +91,8 @@ class ReportOut(BaseModel):
 
     id: str
     session_id: str
+    status: str
+    error: str | None = None
     overall_score: float
     cefr_estimate: str
     dimension_scores: dict[str, float]

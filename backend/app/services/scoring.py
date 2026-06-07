@@ -52,7 +52,10 @@ def assess_pronunciation(
     completeness = 1.0
     if reference_text:
         completeness = max(0.0, 1.0 - word_error_rate(reference_text, text))
-    intelligibility = max(0.2, 1.0 - (filler_count + repeated) * 0.05 - pause_ratio * 0.4)
+    # When nothing is recognized (silence or a non-speech tone) there is no
+    # speech to judge as intelligible, so the score must not read high while
+    # speech_rate and completeness sit at zero. Keep the metrics consistent.
+    intelligibility = max(0.2, 1.0 - (filler_count + repeated) * 0.05 - pause_ratio * 0.4) if tokens else 0.0
     pace_score = 1.0 - min(abs(speech_rate - 130) / 130, 1.0) * 0.35
     score = round(max(0, min(100, (completeness * 0.35 + intelligibility * 0.35 + pace_score * 0.3) * 100)), 1)
     return {

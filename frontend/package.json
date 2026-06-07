@@ -9,7 +9,8 @@
     "format:check": "prettier --check . --ignore-path ../.prettierignore",
     "lint": "eslint src --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
@@ -38,6 +39,7 @@
     "@types/node": "22.10.2",
     "@types/react": "19.0.2",
     "@types/react-dom": "19.0.2",
+    "@vitest/coverage-v8": "2.1.8",
     "eslint": "9.17.0",
     "eslint-config-next": "15.3.5",
     "jsdom": "25.0.1",

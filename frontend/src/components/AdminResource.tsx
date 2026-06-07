@@ -118,7 +118,13 @@ export function AdminResource({
     setBusy(true);
     setError(null);
     try {
-      const parsed = JSON.parse(draft) as Record<string, unknown>;
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(draft) as Record<string, unknown>;
+      } catch {
+        setError({ key: "admin.resource.invalidRequest" });
+        return;
+      }
       const url = selected ? `${endpoint}/${selected.id}` : endpoint;
       await apiFetch(url, {
         method: selected ? "PATCH" : "POST",

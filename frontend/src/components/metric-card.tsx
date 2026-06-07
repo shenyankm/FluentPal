@@ -26,12 +26,16 @@ type MetricCardProps = {
   className?: string;
 };
 
-function parseMetric(value: string) {
-  const match = value.match(/^(\d+(?:\.\d+)?)(.*)$/);
+export function parseMetric(value: string) {
+  const match = value.match(/^(\d+(?:\.(\d+))?)(.*)$/);
   if (!match) {
     return null;
   }
-  return { number: Number(match[1]), suffix: match[2] ?? "" };
+  return {
+    number: Number(match[1]),
+    decimalPlaces: match[2]?.length ?? 0,
+    suffix: match[3] ?? "",
+  };
 }
 
 const accentClasses = {
@@ -70,7 +74,7 @@ export function MetricCard({
             <CardTitle className="mt-1 text-2xl tabular-nums">
               {animated && metric ? (
                 <>
-                  <NumberTicker value={metric.number} />
+                  <NumberTicker value={metric.number} decimalPlaces={metric.decimalPlaces} />
                   {metric.suffix}
                 </>
               ) : (

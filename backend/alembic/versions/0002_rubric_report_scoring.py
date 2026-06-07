@@ -6,7 +6,7 @@ target-phrase usage. Existing generic ``dimension_scores`` are preserved, so
 reports for scenarios without an active rubric keep working unchanged.
 
 Revision ID: 0002_rubric_report_scoring
-Revises: 0001_initial_v1_schema
+Revises: 0002_session_report_status
 Create Date: 2026-06-07
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0002_rubric_report_scoring"
-down_revision = "0001_initial_v1_schema"
+down_revision = "0002_session_report_status"
 branch_labels = None
 depends_on = None
 

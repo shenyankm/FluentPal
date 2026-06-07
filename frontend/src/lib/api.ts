@@ -1,54 +1,86 @@
 import type {
   ApiEnvelope,
   AudioAsset,
+  DailyTaskItem,
+  LearningPathResponse,
+  MistakeItem,
   PracticeSession,
   Report,
   Scenario,
+  ScenarioPhrase,
+  ScenarioRubric,
   Turn,
   User,
+  VocabularyItem,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") {
-    return null;
+async function readErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    if (typeof parsed.detail === "string" && parsed.detail.length > 0) {
+      return parsed.detail;
+    }
+  } catch {
+    // Body was not JSON; fall back to the raw text below.
   }
-  return window.localStorage.getItem("fluentpal_token");
+  return body;
 }
 
-export function setToken(token: string): void {
-  window.localStorage.setItem("fluentpal_token", token);
+const LOGIN_PATH = "/auth/login";
+
+// Auth endpoints handle their own 401s inline (e.g. wrong password on the
+// login form), so they are excluded from the global session-expiry redirect.
+const AUTH_ENDPOINTS = new Set([
+  "/api/v1/auth/login",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/register",
+]);
+
+function isAuthEndpoint(path: string): boolean {
+  return AUTH_ENDPOINTS.has(path.split("?")[0]);
 }
 
-export function clearToken(): void {
-  window.localStorage.removeItem("fluentpal_token");
+// When an authenticated request returns 401 the HttpOnly cookie session is no
+// longer usable. Bounce the user to login while avoiding SSR and auth routes.
+function handleUnauthenticated(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  if (!window.location.pathname.startsWith("/auth/")) {
+    window.location.assign(LOGIN_PATH);
+  }
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  const headers = new Headers(init.headers);
+  if (!isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
+    credentials: "include",
+    headers,
   });
   if (!response.ok) {
-    throw new Error(await response.text());
+    if (response.status === 401 && !isAuthEndpoint(path)) {
+      handleUnauthenticated();
+    }
+    throw new Error(await readErrorMessage(response));
   }
   const envelope = (await response.json()) as ApiEnvelope<T>;
   return envelope.data;
 }
 
 export async function login(email: string, password: string): Promise<void> {
-  const data = await apiFetch<{ access_token: string }>("/api/v1/auth/login", {
+  await apiFetch<unknown>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
-  setToken(data.access_token);
 }
 
 export async function register(
@@ -56,11 +88,18 @@ export async function register(
   password: string,
   displayName: string,
 ): Promise<void> {
-  const data = await apiFetch<{ access_token: string }>("/api/v1/auth/register", {
+  await apiFetch<unknown>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify({ email, password, display_name: displayName }),
   });
-  setToken(data.access_token);
+}
+
+export async function refreshSession(): Promise<void> {
+  await apiFetch<unknown>("/api/v1/auth/refresh", { method: "POST" });
+}
+
+export async function logout(): Promise<void> {
+  await apiFetch<unknown>("/api/v1/auth/logout", { method: "POST" });
 }
 
 export async function currentUser(): Promise<User> {
@@ -69,6 +108,20 @@ export async function currentUser(): Promise<User> {
 
 export async function scenarios(): Promise<Scenario[]> {
   return apiFetch<Scenario[]>("/api/v1/scenarios");
+}
+
+export async function scenario(scenarioId: string): Promise<Scenario> {
+  return apiFetch<Scenario>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}`);
+}
+
+export async function scenarioPhrases(scenarioId: string): Promise<ScenarioPhrase[]> {
+  return apiFetch<ScenarioPhrase[]>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}/phrases`);
+}
+
+export async function scenarioRubric(scenarioId: string): Promise<ScenarioRubric | null> {
+  return apiFetch<ScenarioRubric | null>(
+    `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/rubric`,
+  );
 }
 
 export type PracticeSessionConfig = {
@@ -161,8 +214,27 @@ export async function history(): Promise<PracticeSession[]> {
   return apiFetch<PracticeSession[]>("/api/v1/history");
 }
 
-export function wsUrl(path: string, token: string): string {
+export async function learningPath(): Promise<LearningPathResponse> {
+  return apiFetch<LearningPathResponse>("/api/v1/learning-path");
+}
+
+export async function dailyTasks(): Promise<DailyTaskItem[]> {
+  return apiFetch<DailyTaskItem[]>("/api/v1/daily-tasks");
+}
+
+export async function mistakes(): Promise<MistakeItem[]> {
+  return apiFetch<MistakeItem[]>("/api/v1/mistakes");
+}
+
+export async function vocabulary(): Promise<VocabularyItem[]> {
+  return apiFetch<VocabularyItem[]>("/api/v1/vocabulary");
+}
+
+export function wsUrl(path: string, token?: string): string {
   const base = API_BASE.replace(/^http/, "ws");
+  if (!token) {
+    return `${base}${path}`;
+  }
   return `${base}${path}?token=${encodeURIComponent(token)}`;
 }
 
