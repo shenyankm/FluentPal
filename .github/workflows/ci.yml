@@ -150,10 +150,10 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
-      - name: Run core learner smoke
+      - name: Run Playwright smoke tests
         if: steps.detect.outputs.present == 'true'
         shell: bash
-        run: pnpm e2e -- core-learning
+        run: pnpm e2e
 
   backend-static:
     name: Backend ${{ matrix.check }}
