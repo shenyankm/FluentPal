@@ -1,6 +1,5 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-const API_BASE = "http://localhost:8000";
 const now = "2026-06-07T03:00:00.000Z";
 
 const learner = {
@@ -64,6 +63,15 @@ const report = {
   next_actions: ["Review corrected sentences"],
 };
 
+const recommendation = {
+  source: "onboarding",
+  headline: "Begin your first guided speaking session.",
+  evidence_signature: "e2e-recommendation",
+  scenarios: [],
+  phrase_drills: [],
+  review_tasks: [],
+};
+
 function ok<T>(data: T) {
   return {
     code: 0,
@@ -81,7 +89,7 @@ async function fulfillJson(route: Route, data: unknown) {
 }
 
 async function mockBackend(page: Page) {
-  await page.route(`${API_BASE}/api/v1/**`, async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -191,6 +199,11 @@ async function mockBackend(page: Page) {
 
     if (method === "GET" && path === "/api/v1/vocabulary") {
       await fulfillJson(route, ok([]));
+      return;
+    }
+
+    if (method === "GET" && path === "/api/v1/recommendations") {
+      await fulfillJson(route, ok(recommendation));
       return;
     }
 
