@@ -16,6 +16,8 @@ out/
 build/
 dist/
 coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 # Vercel / hosting metadata

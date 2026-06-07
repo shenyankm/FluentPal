@@ -9,11 +9,17 @@
     "frontend:format:check": "pnpm --dir frontend format:check",
     "frontend:lint": "pnpm --dir frontend lint",
     "frontend:test": "pnpm --dir frontend test",
+    "frontend:test:coverage": "pnpm --dir frontend test:coverage",
     "frontend:typecheck": "pnpm --dir frontend typecheck",
     "backend:test": "python -m pytest backend/app/tests",
+    "backend:test:coverage": "python -m pytest backend/app/tests --cov=backend/app --cov-config=backend/pyproject.toml --cov-report=term-missing --cov-report=html:backend/htmlcov --cov-report=xml:backend/coverage.xml",
     "backend:lint": "ruff check backend",
     "backend:format:check": "black --check backend",
     "backend:typecheck": "mypy backend --config-file backend/pyproject.toml",
+    "e2e": "playwright test",
     "test": "pnpm frontend:format:check && pnpm frontend:typecheck && pnpm frontend:lint && pnpm frontend:test && pnpm frontend:build && pnpm backend:lint && pnpm backend:format:check && pnpm backend:typecheck && pnpm backend:test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
   }
 }
