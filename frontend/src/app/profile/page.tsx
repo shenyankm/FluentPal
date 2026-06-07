@@ -25,20 +25,27 @@ export default function ProfilePage() {
   const [targetLevel, setTargetLevel] = useState("B1");
   const [industry, setIndustry] = useState("Technology");
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   async function save() {
-    await apiFetch("/api/v1/me/profile", {
-      method: "PATCH",
-      body: JSON.stringify({
-        native_language: "zh-CN",
-        target_level: targetLevel,
-        goals: ["Interview", "Meeting"],
-        industry,
-        accent_preference: "neutral",
-        daily_minutes_goal: 20,
-      }),
-    });
-    setMessage(t("profile.saved"));
+    try {
+      await apiFetch("/api/v1/me/profile", {
+        method: "PATCH",
+        body: JSON.stringify({
+          native_language: "zh-CN",
+          target_level: targetLevel,
+          goals: ["Interview", "Meeting"],
+          industry,
+          accent_preference: "neutral",
+          daily_minutes_goal: 20,
+        }),
+      });
+      setError("");
+      setMessage(t("profile.saved"));
+    } catch {
+      setMessage("");
+      setError(t("profile.saveError"));
+    }
   }
 
   return (
@@ -83,6 +90,11 @@ export default function ProfilePage() {
             {message ? (
               <Alert>
                 <AlertDescription>{message}</AlertDescription>
+              </Alert>
+            ) : null}
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
           </FieldGroup>

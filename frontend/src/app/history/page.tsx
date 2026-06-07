@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,11 +24,15 @@ import type { PracticeSession } from "@/types/api";
 export default function HistoryPage() {
   const { t } = useI18n();
   const [items, setItems] = useState<PracticeSession[]>([]);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     history()
-      .then(setItems)
-      .catch(() => undefined);
+      .then((sessions) => {
+        setItems(sessions);
+        setLoadError(false);
+      })
+      .catch(() => setLoadError(true));
   }, []);
 
   return (
@@ -39,6 +44,11 @@ export default function HistoryPage() {
           <CardDescription>{t("history.sessions.description")}</CardDescription>
         </CardHeader>
         <CardContent>
+          {loadError ? (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>{t("history.loadError")}</AlertDescription>
+            </Alert>
+          ) : null}
           <Table>
             <TableHeader>
               <TableRow>
@@ -71,7 +81,7 @@ export default function HistoryPage() {
               ))}
             </TableBody>
           </Table>
-          {!items.length ? (
+          {!loadError && !items.length ? (
             <p className="mt-4 text-sm text-muted-foreground">{t("history.empty")}</p>
           ) : null}
         </CardContent>
