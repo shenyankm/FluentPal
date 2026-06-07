@@ -1,13 +1,20 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-const API_BASE = "http://localhost:8000";
-
 const adminUser = {
   id: "admin-demo",
   email: "admin@example.com",
   display_name: "Admin Reviewer",
   role: "admin",
   status: "active",
+};
+
+const recommendation = {
+  source: "onboarding",
+  headline: "Begin your first guided speaking session.",
+  evidence_signature: "e2e-admin-recommendation",
+  scenarios: [],
+  phrase_drills: [],
+  review_tasks: [],
 };
 
 function ok<T>(data: T) {
@@ -29,7 +36,7 @@ async function fulfillJson(route: Route, data: unknown) {
 async function mockAdminBackend(page: Page) {
   const settingsPayloads: Array<Record<string, unknown>> = [];
 
-  await page.route(`${API_BASE}/api/v1/**`, async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -86,6 +93,11 @@ async function mockAdminBackend(page: Page) {
 
     if (method === "GET" && path === "/api/v1/vocabulary") {
       await fulfillJson(route, ok([]));
+      return;
+    }
+
+    if (method === "GET" && path === "/api/v1/recommendations") {
+      await fulfillJson(route, ok(recommendation));
       return;
     }
 

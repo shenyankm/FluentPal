@@ -29,58 +29,59 @@ Latest verified result from the current `main` baseline:
 - Frontend Prettier check passed.
 - Frontend typecheck passed.
 - Frontend ESLint passed.
-- Frontend Vitest passed: 20 test files, 95 tests.
+- Frontend Vitest passed: 31 test files, 138 tests.
 - Frontend production build passed: 26 app routes generated.
 - Backend ruff passed.
 - Backend black check passed.
 - Backend mypy passed: 61 source files.
-- Backend pytest passed: 10 test files, 73 tests.
+- Backend pytest passed: 122 tests.
+- Alembic has a single upgrade head, including the merge revision for the recommendation and rubric report feature migrations.
+- Frontend coverage passed with 71.6% statements/lines, 83.79% branches, and 64.02% functions.
+- Backend coverage passed with 79.74% total coverage against the 75% threshold.
 
 ## Current Coverage Quality Assessment
 
-The current test suite is useful but not yet complete. Backend coverage is strongest around FastAPI integration paths: authentication, practice sessions, report generation, realtime fallback, pronunciation assessment, storage, audit logs, and admin CRUD are exercised through `TestClient` against PostgreSQL-backed migrations. Frontend coverage is strongest around component and route-level behavior with mocked API seams: auth forms, dashboard, practice setup, practice room fallback, reports, scenario pages, i18n, admin guards, and API helpers.
+The current test suite is useful but not complete. Backend coverage is strongest around FastAPI integration paths: authentication, practice sessions, report generation, realtime fallback, pronunciation assessment, storage, audit logs, authorization, ownership guards, report jobs, recommendations, rubric scoring, and admin CRUD are exercised through `TestClient` against PostgreSQL-backed migrations. Frontend coverage is strongest around component and route-level behavior with mocked API seams: auth forms, dashboard, learner data pages, practice setup, practice room fallback, reports, scenario pages, pronunciation, i18n, admin guards, admin resources, hooks, and API helpers.
 
 The main quality gaps are:
 
-- No browser E2E gate is currently wired into CI, so real routing, cookies, browser APIs, and cross-service startup are still not automatically proven.
-- Existing CI checks test pass/fail status but do not enforce coverage thresholds on `main`.
-- Several learner/admin pages still need page-level tests in pending test-expansion PRs.
-- Backend authorization coverage needs more negative-path tests for admin-only access and ownership guards.
-- Realtime browser media behavior still needs fake WebSocket/MediaRecorder component coverage plus Playwright smoke coverage.
+- Current Playwright smoke tests use deterministic browser-level API fixtures. They prove browser routing and user-visible flows, but they do not prove full FastAPI/PostgreSQL/Next.js cross-service startup.
+- Realtime browser media behavior still needs deeper MediaRecorder/WebSocket coverage beyond the current smoke and unit tests.
+- Coverage thresholds are intentionally conservative starting gates; raise them after the suite stabilizes around the remaining low-coverage UI wrappers and admin route shells.
 
-## Active Test Expansion
+## Completed Test Expansion
 
-Fine-grained follow-up issues track independent testing concerns so each PR stays reviewable:
+Fine-grained follow-up issues were used to keep the test expansion reviewable:
 
-- #100 frontend shared hooks unit tests.
-- #101 learner history, vocabulary, mistakes, and profile page integration tests.
-- #102 auth and practice entry page tests.
-- #103 admin resource workbench integration tests.
-- #104 backend rate limiter unit tests.
-- #105 backend scoring helper unit tests.
-- #106 backend admin authorization negative-path tests.
-- #107 backend ownership guard negative-path tests.
-- #108 frontend and backend coverage tooling.
-- #109 CI coverage and E2E quality gates.
-- #110 testing verification documentation.
-- #111 Playwright core learning-flow smoke test.
-- #112 Playwright auth, admin, and i18n smoke tests.
+- #100 frontend shared hooks unit tests: complete.
+- #101 learner history, vocabulary, mistakes, and profile page integration tests: complete.
+- #102 auth and practice entry page tests: complete.
+- #103 admin resource workbench integration tests: complete.
+- #104 backend rate limiter unit tests: complete.
+- #105 backend scoring helper unit tests: complete.
+- #106 backend admin authorization negative-path tests: complete.
+- #107 backend ownership guard negative-path tests: complete.
+- #108 frontend and backend coverage tooling: complete.
+- #109 CI coverage and E2E quality gates: complete.
+- #110 testing verification documentation: complete.
+- #111 Playwright core learning-flow smoke test: complete.
+- #112 Playwright auth, admin, and i18n smoke tests: complete.
 
-## Coverage Gate Plan
+## Coverage Gates
 
-Coverage tooling is tracked separately from CI enforcement so the first coverage PR remains small. The intended commands are:
+Coverage tooling and CI enforcement are available through:
 
 ```bash
 pnpm frontend:test:coverage
 pnpm backend:test:coverage
 ```
 
-Initial thresholds should be conservative enough to pass the current suite while still blocking untested growth:
+Initial thresholds are conservative enough to pass the current suite while still blocking untested growth:
 
 - Frontend: statements and lines at least 55%, branches at least 70%, functions at least 50%.
 - Backend: total coverage at least 75%.
 
-These are starting thresholds, not final goals. Raise them after the learner-page, admin-resource, auth/practice, and ownership PRs merge and stabilize.
+These are starting thresholds, not final goals. Raise them gradually after the remaining low-coverage wrappers and browser media paths are covered.
 
 Generated reports must stay uncommitted:
 
@@ -88,20 +89,20 @@ Generated reports must stay uncommitted:
 - `backend/htmlcov/`
 - `backend/coverage.xml`
 
-## E2E Gate Plan
+## E2E Gate
 
-Playwright should start with a small, deterministic smoke suite rather than broad browser coverage:
+Playwright is wired as a small, deterministic smoke suite rather than broad browser coverage:
 
-- Core learner flow: login as seeded demo learner, load a live learner route, create a practice session from a seeded scenario, enter the practice room, and reach a stable post-session/report state when available.
-- Auth/admin/i18n flow: verify unauthenticated redirects or auth entry behavior, admin access as seeded admin, and language switching persistence.
+- Core learner flow: login as the demo learner through the browser, reach the dashboard, create a practice session, enter the practice room, send a deterministic text turn, end the session, and reach the report page.
+- Auth/admin/i18n flow: sign in as an admin, open the admin workbench, switch the settings UI to Simplified Chinese, and persist `ui_language: "zh-CN"`.
 
-The CI E2E job should:
+The CI E2E job:
 
-- Start PostgreSQL with the same test credentials used by backend runtime CI.
-- Start the FastAPI backend with deterministic test settings and no required live provider keys.
-- Start the Next.js frontend against the local backend.
-- Run the smallest Chromium-only Playwright smoke set first.
-- Upload Playwright artifacts on failure once the job is stable.
+- Uses `pnpm e2e`.
+- Runs Chromium through the configured `E2E_BROWSER_CHANNEL`.
+- Starts the Next.js frontend through Playwright `webServer`.
+- Uses deterministic browser-level API fixtures instead of live Bailian, OSS, or microphone hardware.
+- Keeps full cross-service browser startup as a future expansion path rather than a requirement for the current smoke gate.
 
 ## Recommended Test Taxonomy
 
