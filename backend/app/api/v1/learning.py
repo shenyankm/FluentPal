@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, envelope, scalars_all, serialize_many
-from backend.app.db.models import DailyTask, LearningPath, MistakeItem, PracticeSession, PronunciationAssessment, ReviewTask, User, UserFeedback, VocabularyItem
+from backend.app.db.models import DailyTask, LearningPath, MistakeItem, PracticeSession, PronunciationAssessment, RecommendationSnapshot, ReviewTask, User, UserFeedback, VocabularyItem
 from backend.app.db.session import get_db
-from backend.app.schemas import APIEnvelope, FeedbackIn, PracticeSessionOut, PronunciationIn, VocabularyIn
+from backend.app.schemas import APIEnvelope, FeedbackIn, PracticeSessionOut, PronunciationIn, RecommendationsOut, VocabularyIn
+from backend.app.services.recommendations import generate_snapshot
 from backend.app.services.scoring import assess_pronunciation
 
 router = APIRouter()
@@ -89,6 +90,32 @@ async def learning_path(current_user: Annotated[User, Depends(get_current_user)]
 async def daily_tasks(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
     tasks = await scalars_all(db, select(DailyTask).where(DailyTask.user_id == current_user.id))
     return envelope([{"id": task.id, "title": task.title, "status": task.status, "points": task.points} for task in tasks])
+
+
+def _snapshot_payload(snapshot: RecommendationSnapshot) -> dict[str, object]:
+    return RecommendationsOut(
+        source=snapshot.source,
+        signals=snapshot.signals,
+        items=snapshot.items,
+        generated_at=snapshot.created_at.isoformat() if snapshot.created_at else None,
+    ).model_dump(mode="json")
+
+
+@router.get("/recommendations", response_model=APIEnvelope)
+async def recommendations(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
+    snapshot = await db.scalar(select(RecommendationSnapshot).where(RecommendationSnapshot.user_id == current_user.id).order_by(RecommendationSnapshot.created_at.desc()))
+    if snapshot is None:
+        snapshot = await generate_snapshot(db, current_user)
+        await db.commit()
+    return envelope(_snapshot_payload(snapshot))
+
+
+@router.post("/recommendations/refresh", response_model=APIEnvelope)
+async def refresh_recommendations(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
+    snapshot = await generate_snapshot(db, current_user)
+    add_audit(db, current_user, "recommendation.refresh", "recommendation_snapshot", snapshot.id, {"source": snapshot.source})
+    await db.commit()
+    return envelope(_snapshot_payload(snapshot))
 
 
 @router.post("/feedback", response_model=APIEnvelope)

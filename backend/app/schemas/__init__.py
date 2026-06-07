@@ -1,6 +1,7 @@
 from backend.app.schemas.common import APIEnvelope as APIEnvelope
 from backend.app.schemas.learning import FeedbackIn as FeedbackIn
 from backend.app.schemas.learning import PronunciationIn as PronunciationIn
+from backend.app.schemas.learning import RecommendationsOut as RecommendationsOut
 from backend.app.schemas.learning import VocabularyIn as VocabularyIn
 from backend.app.schemas.practice import AudioAssetOut as AudioAssetOut
 from backend.app.schemas.practice import CorrectionOut as CorrectionOut
@@ -45,6 +46,7 @@ __all__ = [
     "PromptOut",
     "PronunciationIn",
     "RealtimeEvent",
+    "RecommendationsOut",
     "RealtimeTokenOut",
     "RegisterIn",
     "ReportOut",

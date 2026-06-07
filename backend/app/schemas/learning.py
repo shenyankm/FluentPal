@@ -24,3 +24,10 @@ class PronunciationIn(BaseModel):
     reference_text: str | None = None
     duration_sec: float = 5.0
     pause_sec: float = 0.5
+
+
+class RecommendationsOut(BaseModel):
+    source: str
+    signals: dict[str, int]
+    items: list[dict[str, Any]]
+    generated_at: str | None = None

@@ -22,6 +22,7 @@ from backend.app.schemas import (
     ReportOut,
     TurnOut,
 )
+from backend.app.services.recommendations import generate_snapshot
 from backend.app.services.storage import StorageService
 
 router = APIRouter()
@@ -108,6 +109,8 @@ async def end_practice_session(session_id: str, current_user: Annotated[User, De
     session.status = "ended"
     session.ended_at = utcnow()
     report = await ensure_report(db, session, current_user)
+    await db.flush()
+    await generate_snapshot(db, current_user)
     add_audit(db, current_user, "practice.session.end", "practice_session", session.id)
     await db.commit()
     return envelope(ReportOut.model_validate(report).model_dump(mode="json"))

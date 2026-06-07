@@ -4,6 +4,7 @@ from backend.app.db.models.common import utcnow as utcnow
 from backend.app.db.models.learning import DailyTask as DailyTask
 from backend.app.db.models.learning import LearningPath as LearningPath
 from backend.app.db.models.learning import MistakeItem as MistakeItem
+from backend.app.db.models.learning import RecommendationSnapshot as RecommendationSnapshot
 from backend.app.db.models.learning import ReviewTask as ReviewTask
 from backend.app.db.models.learning import VocabularyItem as VocabularyItem
 from backend.app.db.models.operations import AuditLog as AuditLog
@@ -46,6 +47,7 @@ __all__ = [
     "PracticeSession",
     "PromptVersion",
     "PronunciationAssessment",
+    "RecommendationSnapshot",
     "ReviewTask",
     "Rubric",
     "RubricDimension",

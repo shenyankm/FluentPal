@@ -65,3 +65,13 @@ class DailyTask(Base, TimestampMixin):
     task_type: Mapped[str] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(30), default="pending")
     points: Mapped[int] = mapped_column(Integer, default=10)
+
+
+class RecommendationSnapshot(Base, TimestampMixin):
+    __tablename__ = "recommendation_snapshots"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(30), default="onboarding")
+    signals: Mapped[dict] = mapped_column(JSON, default=dict)
+    items: Mapped[list[dict]] = mapped_column(JSON, default=list)

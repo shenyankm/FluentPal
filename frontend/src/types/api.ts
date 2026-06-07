@@ -84,6 +84,25 @@ export type Turn = {
   created_at: string;
 };
 
+export type RecommendationItem = {
+  key: string;
+  kind: "scenario" | "phrase_drill" | "review_task" | string;
+  title: string;
+  reason: string;
+  priority: number;
+  scenario_id?: string | null;
+  scenario_slug?: string | null;
+  phrase?: string | null;
+  [extra: string]: unknown;
+};
+
+export type Recommendations = {
+  source: string;
+  signals: Record<string, number>;
+  items: RecommendationItem[];
+  generated_at: string | null;
+};
+
 export type AudioAsset = {
   id: string;
   user_id: string;

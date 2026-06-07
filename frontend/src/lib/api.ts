@@ -2,6 +2,7 @@ import type {
   ApiEnvelope,
   AudioAsset,
   PracticeSession,
+  Recommendations,
   Report,
   Scenario,
   Turn,
@@ -159,6 +160,14 @@ export async function uploadSessionAudio(
 
 export async function history(): Promise<PracticeSession[]> {
   return apiFetch<PracticeSession[]>("/api/v1/history");
+}
+
+export async function recommendations(): Promise<Recommendations> {
+  return apiFetch<Recommendations>("/api/v1/recommendations");
+}
+
+export async function refreshRecommendations(): Promise<Recommendations> {
+  return apiFetch<Recommendations>("/api/v1/recommendations/refresh", { method: "POST" });
 }
 
 export function wsUrl(path: string, token: string): string {

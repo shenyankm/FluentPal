@@ -1,7 +1,17 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CheckCircle2, Flame, Mic, Play, TrendingUp } from "lucide-react";
+import {
+  BookOpen,
+  CheckCircle2,
+  Flame,
+  Mic,
+  Play,
+  RefreshCw,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { MetricCard } from "@/components/metric-card";
@@ -16,22 +26,54 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Progress, ProgressLabel } from "@/components/ui/progress";
+import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "@/i18n";
+import type { TranslationKey } from "@/i18n";
+import { recommendations, refreshRecommendations } from "@/lib/api";
+import type { RecommendationItem, Recommendations } from "@/types/api";
+
+const KIND_LABEL_KEYS: Record<string, TranslationKey> = {
+  scenario: "dashboard.recommendations.kind.scenario",
+  phrase_drill: "dashboard.recommendations.kind.phrase_drill",
+  review_task: "dashboard.recommendations.kind.review_task",
+};
 
 export default function DashboardPage() {
   const { t } = useI18n();
+  const [recs, setRecs] = useState<Recommendations | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(() => {
+    recommendations()
+      .then(setRecs)
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    refreshRecommendations()
+      .then(setRecs)
+      .catch(() => undefined)
+      .finally(() => setRefreshing(false));
+  }, []);
+
   const pathItems = [
     { label: t("dashboard.path.selfIntroduction"), value: 90 },
     { label: t("dashboard.path.projectExample"), value: 62 },
     { label: t("dashboard.path.followUp"), value: 35 },
   ];
-  const reviewItems = [
-    t("dashboard.review.phraseWant"),
-    t("dashboard.review.phraseConcrete"),
-    t("dashboard.review.phraseProjects"),
-  ];
+
+  const items = recs?.items ?? [];
+  const sourceLabel = recs
+    ? recs.source === "evidence"
+      ? t("dashboard.recommendations.sourceEvidence")
+      : t("dashboard.recommendations.sourceOnboarding")
+    : null;
 
   return (
     <AppShell>
@@ -140,43 +182,71 @@ export default function DashboardPage() {
                 <CardDescription>{t("dashboard.review.description")}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
-                {reviewItems.map((item) => (
-                  <div
-                    key={item}
-                    className="flex items-center justify-between rounded-lg border p-3"
-                  >
-                    <span>{item}</span>
-                    <Badge variant="secondary">{t("dashboard.review.due")}</Badge>
-                  </div>
-                ))}
+                {items
+                  .filter((item) => item.kind !== "scenario")
+                  .map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                    >
+                      <span>{item.title}</span>
+                      <Badge variant="secondary">{t("dashboard.review.due")}</Badge>
+                    </div>
+                  ))}
+                {items.filter((item) => item.kind !== "scenario").length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("dashboard.recommendations.empty")}
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
         <Card className="rounded-lg bg-sidebar text-sidebar-foreground">
           <CardHeader>
-            <CardTitle>{t("dashboard.insight.title")}</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="size-4" />
+              {t("dashboard.recommendations.title")}
+            </CardTitle>
             <CardDescription className="text-sidebar-foreground/70">
-              {t("dashboard.insight.description")}
+              {t("dashboard.recommendations.description")}
             </CardDescription>
+            <CardAction>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-sidebar-foreground hover:bg-sidebar-accent/30"
+                onClick={onRefresh}
+                disabled={refreshing}
+              >
+                <RefreshCw data-icon="inline-start" />
+                {t("dashboard.recommendations.refresh")}
+              </Button>
+            </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {[
-              [t("dashboard.insight.fluency"), 74],
-              [t("dashboard.insight.grammar"), 79],
-              [t("dashboard.insight.vocabulary"), 80],
-            ].map(([label, value]) => (
-              <Progress key={label} value={Number(value)}>
-                <ProgressLabel>{label}</ProgressLabel>
-                <span className="ml-auto text-sm text-sidebar-foreground/70 tabular-nums">
-                  {value}%
-                </span>
-              </Progress>
-            ))}
+          <CardContent className="flex flex-col gap-3">
+            {sourceLabel ? (
+              <Badge variant="secondary" className="w-fit">
+                {sourceLabel}
+              </Badge>
+            ) : null}
+            {items.length === 0 ? (
+              <p className="text-sm text-sidebar-foreground/70">
+                {t("dashboard.recommendations.empty")}
+              </p>
+            ) : (
+              items.map((item) => (
+                <RecommendationRow
+                  key={item.key}
+                  item={item}
+                  kindLabel={resolveKindLabel(item, t)}
+                />
+              ))
+            )}
             <Button
               className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/85"
               nativeButton={false}
-              render={<Link href="/practice/new" />}
+              render={<Link href="/scenarios" />}
             >
               <BookOpen data-icon="inline-start" />
               {t("dashboard.continuePlan")}
@@ -185,5 +255,24 @@ export default function DashboardPage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+function resolveKindLabel(item: RecommendationItem, t: (key: TranslationKey) => string): string {
+  const key = KIND_LABEL_KEYS[item.kind];
+  return key ? t(key) : item.kind;
+}
+
+function RecommendationRow({ item, kindLabel }: { item: RecommendationItem; kindLabel: string }) {
+  return (
+    <div className="rounded-lg border border-sidebar-border/40 bg-sidebar-accent/20 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">{item.title}</span>
+        <Badge variant="secondary" className="shrink-0">
+          {kindLabel}
+        </Badge>
+      </div>
+      <p className="mt-1 text-xs text-sidebar-foreground/70">{item.reason}</p>
+    </div>
   );
 }
