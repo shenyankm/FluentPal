@@ -104,6 +104,7 @@ describe("PracticeRoom", () => {
     mockEndSession.mockResolvedValueOnce({
       id: "report-42",
       session_id: "session-42",
+      status: "ready",
       overall_score: 91,
       cefr_estimate: "B2",
       dimension_scores: { fluency: 90 },

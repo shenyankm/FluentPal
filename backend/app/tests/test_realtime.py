@@ -1,19 +1,6 @@
 import asyncio
 import base64
-import os
 from typing import Any
-
-DEFAULT_TEST_DATABASE_URL = "sqlite:///./test_fluentpal.db"
-os.environ.setdefault("DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
-os.environ["JWT_SECRET"] = "test-secret"
-for key in [
-    "DASHSCOPE_API_KEY",
-    "ALIYUN_OSS_ENDPOINT",
-    "ALIYUN_OSS_BUCKET",
-    "ALIYUN_OSS_ACCESS_KEY_ID",
-    "ALIYUN_OSS_ACCESS_KEY_SECRET",
-]:
-    os.environ[key] = ""
 
 from backend.app.ai.realtime import BailianRealtimeClient, FallbackRealtimeSession  # noqa: E402
 from backend.app.db.models import AuditLog, ConversationTurn  # noqa: E402

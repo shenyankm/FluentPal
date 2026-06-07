@@ -37,6 +37,12 @@ pnpm install
 python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 ```
 
+Run local PostgreSQL and Redis:
+
+```bash
+docker compose -f infra/docker-compose.yml up postgres redis
+```
+
 Provision the database schema with Alembic migrations:
 
 ```bash
@@ -49,6 +55,11 @@ Run backend:
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+On Windows, the backend entry point automatically selects the asyncio
+selector event loop policy, because psycopg's async driver rejects the
+Windows-default ProactorEventLoop when DATABASE_URL points at PostgreSQL.
+No extra flag is needed; importing `backend.app.main` applies the policy.
+
 The schema is owned by reviewed Alembic revisions, not runtime metadata
 creation. For local/dev convenience the app applies migrations on startup when
 `AUTO_MIGRATE=true` (the default). In production, set `AUTO_MIGRATE=false` and
@@ -59,12 +70,6 @@ Run frontend:
 
 ```bash
 pnpm --dir frontend dev
-```
-
-Run local PostgreSQL and Redis:
-
-```bash
-docker compose -f infra/docker-compose.yml up postgres redis
 ```
 
 Run the full local app with Docker Compose:
@@ -100,6 +105,12 @@ mypy backend --config-file backend/pyproject.toml
 python -m pytest backend/app/tests -q
 ```
 
+Backend pytest requires a PostgreSQL test database. The default is `postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal_test`, which Docker Compose creates on first PostgreSQL volume initialization. If you reuse an older local volume, create it once with:
+
+```bash
+docker compose -f infra/docker-compose.yml exec postgres createdb -U fluentpal fluentpal_test
+```
+
 ## Dependency And Originality Notes
 
 Every PR that adds or uses a third-party library, framework, SDK, or service integration must update this section with:
@@ -115,7 +126,7 @@ Current V1 dependencies:
 - Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
 - Backend tooling: pytest, ruff, black, mypy.
 - Infrastructure: PostgreSQL, Redis, Docker Compose.
-- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos. Realtime spoken practice uses a backend-owned, long-lived Qwen-Omni realtime relay over the existing `websockets` client; no new third-party dependency was introduced.
+- AI/provider integration: Aliyun Bailian/DashScope through backend-only environment variables and an OpenAI-compatible HTTP client, with deterministic mock fallback for tests and demos. The pronunciation assessment endpoint (`POST /api/v1/pronunciation/assess`) sends an owned recording (`audio_asset_id`) to the Bailian speech model and persists the provider score; when no key is configured it falls back to the deterministic text heuristic. A submitted `audio_asset_id` must belong to the submitted `session_id`, otherwise the request is rejected with HTTP 400. Realtime spoken practice uses a backend-owned, long-lived Qwen-Omni realtime relay over the existing `websockets` client; no new third-party dependency was introduced.
 - Realtime browser audio: continuous microphone capture uses the native browser AudioWorklet API (`frontend/public/worklets/pcm-capture-worklet.js`) and a native Web Audio playback queue; both are platform APIs and add no new package dependency.
 - Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
 - Async report jobs: session report generation is queued on the existing Redis client (no new dependency) and processed by an optional `report-worker` Docker Compose service running `python -m backend.app.services.report_jobs`. When no worker is configured the job runs in-process as a local fallback.

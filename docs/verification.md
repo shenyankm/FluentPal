@@ -20,6 +20,8 @@ It runs:
 - `mypy backend --config-file backend/pyproject.toml`
 - `python -m pytest backend/app/tests`
 
+Backend pytest requires PostgreSQL. By default it uses `postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal_test`; start Docker PostgreSQL with `docker compose -f infra/docker-compose.yml up postgres` or point `DATABASE_URL` at another local PostgreSQL test database.
+
 Latest verified result from this backend CI split pass:
 
 - Frontend Prettier check passed.

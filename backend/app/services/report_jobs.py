@@ -30,12 +30,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.ai.bailian import BailianClient
+from backend.app.ai.bailian import REPORT_SYSTEM_PROMPT, BailianClient
 from backend.app.core.config import Settings, get_settings
 from backend.app.db.models import (
     AudioAsset,
     ConversationTurn,
     Correction,
+    ModelCallLog,
     PracticeSession,
     PronunciationAssessment,
     SessionReport,
@@ -200,7 +201,7 @@ def _analysis_messages(analysis: dict[str, Any]) -> list[dict[str, str]]:
         f"Pronunciation samples: {len(analysis['pronunciation'])}"
     )
     return [
-        {"role": "system", "content": "Return a JSON English speaking practice report based on the transcript, corrections, and pronunciation metrics."},
+        {"role": "system", "content": REPORT_SYSTEM_PROMPT},
         {"role": "user", "content": user_content},
     ]
 
@@ -271,11 +272,20 @@ async def run_report_job(session_id: str) -> SessionReport | None:
 
         try:
             analysis = await _collect_analysis_input(db, session_id)
-            report_json = await BailianClient().chat_json(purpose="report", messages=_analysis_messages(analysis))
+            report_json, status = await BailianClient().chat_contract(purpose="report", messages=_analysis_messages(analysis))
             _apply_report_json(report, report_json)
             report.status = STATUS_READY
             report.error = None
             _add_recommended_vocabulary(db, report)
+            db.add(
+                ModelCallLog(
+                    user_id=report.user_id,
+                    session_id=session_id,
+                    model_name=settings.aliyun_bailian_text_model,
+                    call_type="report",
+                    status=status,
+                )
+            )
             await db.commit()
             await db.refresh(report)
             return report

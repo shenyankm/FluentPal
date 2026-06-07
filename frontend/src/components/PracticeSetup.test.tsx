@@ -97,6 +97,33 @@ describe("PracticeSetup", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/practice/session-9"));
   });
 
+  it("renders option labels in the closed select triggers instead of raw values", async () => {
+    mockScenarios.mockResolvedValueOnce([scenario]);
+
+    renderSetup();
+
+    const role = (await screen.findByLabelText("Your role")) as HTMLInputElement;
+    await waitFor(() => expect(role.value).toBe("candidate"));
+
+    const scenarioTrigger = screen.getByLabelText("Scenario");
+    const durationTrigger = screen.getByLabelText("Duration");
+    const correctionTrigger = screen.getByLabelText("Correction mode");
+    const voiceTrigger = screen.getByLabelText("Coach voice");
+
+    // Triggers must show the human-readable labels, never the machine values.
+    await waitFor(() => expect(scenarioTrigger.textContent).toContain("Behavioral Interview"));
+    expect(scenarioTrigger.textContent).not.toContain("scenario-1");
+
+    expect(durationTrigger.textContent).toContain("10 min");
+    expect(durationTrigger.textContent).not.toContain("600");
+
+    expect(correctionTrigger.textContent).toContain("after turn");
+    expect(correctionTrigger.textContent).not.toContain("after_turn");
+
+    expect(voiceTrigger.textContent).toContain("Default female");
+    expect(voiceTrigger.textContent).not.toContain("default_female");
+  });
+
   it("seeds the deep-linked scenario instead of the first one", async () => {
     const second: Scenario = {
       id: "scenario-2",
