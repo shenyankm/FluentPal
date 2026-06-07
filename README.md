@@ -86,6 +86,31 @@ python scripts/verify_external.py --target all
 
 The verification script reads secrets only from environment variables and does not print key values.
 
+Run the browser E2E smoke test:
+
+```bash
+pnpm e2e -- core-learning
+```
+
+If Chromium is not installed locally, install it once with:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+If the bundled browser download is unavailable but system Chrome is installed,
+run the same smoke with:
+
+```bash
+E2E_BROWSER_CHANNEL=chrome pnpm e2e -- core-learning
+```
+
+The E2E harness starts the frontend dev server through Playwright `webServer` and
+uses deterministic browser-level API fixtures for the core learner smoke. This
+keeps the smoke independent from PostgreSQL, WebSocket, report workers, and
+external AI services while still exercising real browser routing and frontend API
+contracts.
+
 Demo accounts seeded by the backend:
 
 - Learner: `demo@example.com` / `DemoPassword123!`
@@ -122,7 +147,7 @@ Every PR that adds or uses a third-party library, framework, SDK, or service int
 Current V1 dependencies:
 
 - Frontend runtime: Next.js, React, Tailwind CSS, lucide-react, TanStack Query, Zustand, React Hook Form, Zod, Recharts.
-- Frontend tooling: TypeScript, ESLint, Prettier, Vitest, Testing Library, @vitest/coverage-v8 for local frontend coverage reports.
+- Frontend tooling: TypeScript, ESLint, Prettier, Vitest, Testing Library, @vitest/coverage-v8 for local frontend coverage reports, Playwright for browser E2E smoke tests.
 - Backend runtime: FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 Async, Alembic, psycopg, aiosqlite, Redis client, PyJWT, passlib, httpx, websockets, structlog.
 - Backend tooling: pytest, pytest-cov for local backend coverage reports, ruff, black, mypy.
 - Infrastructure: PostgreSQL, Redis, Docker Compose.
@@ -131,7 +156,7 @@ Current V1 dependencies:
 - Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
 - Async report jobs: session report generation is queued on the existing Redis client (no new dependency) and processed by an optional `report-worker` Docker Compose service running `python -m backend.app.services.report_jobs`. When no worker is configured the job runs in-process as a local fallback.
 
-Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, HttpOnly cookie session authentication with server-side refresh-token rotation and logout invalidation, WebSocket practice gateway, the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, reconnect/barge-in handling, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, the Redis-backed asynchronous session-report job pipeline with pending/failed report states and idempotent retries, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, HttpOnly cookie session authentication with server-side refresh-token rotation and logout invalidation, WebSocket practice gateway, the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, reconnect/barge-in handling, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, the Redis-backed asynchronous session-report job pipeline with pending/failed report states and idempotent retries, Next.js user routes, Next.js admin routes, the Playwright core learner smoke harness with deterministic API fixtures, test suite, CI, and project configuration.
 
 The cookie-session migration adds no new third-party dependency: it reuses the existing PyJWT and passlib backend libraries and the Python standard library (`secrets`, `hashlib`) for opaque refresh tokens, and relies on the existing `fetch` `credentials: "include"` browser behavior on the frontend.
 
