@@ -9,12 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.ai.bailian import CORRECTION_SYSTEM_PROMPT, BailianClient
 from backend.app.ai.realtime import BailianRealtimeClient, FallbackRealtimeSession, RealtimeSession
 from backend.app.api.v1.common import add_audit, ensure_session_owner, next_turn_index
-from backend.app.api.v1.practice import ensure_report
 from backend.app.core.config import get_settings
 from backend.app.core.security import decode_access_token
 from backend.app.db.models import ConversationTurn, Correction, MistakeItem, ModelCallLog, PracticeSession, TranscriptSegment, User, utcnow
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.schemas import CorrectionOut, ReportOut
+from backend.app.services.report_jobs import queue_report
 
 router = APIRouter()
 logger = structlog.get_logger(__name__)
@@ -233,8 +233,8 @@ async def _reader_loop(relay: _Relay, turn_tasks: set[asyncio.Task[None]]) -> No
                 async with relay.db_lock:
                     session.status = "ended"
                     session.ended_at = utcnow()
-                    report = await ensure_report(db, session, user)
                     add_audit(db, user, "practice.session.websocket_end", "practice_session", session.id)
+                    report = await queue_report(db, session, user.id)
                     await db.commit()
             except Exception as exc:
                 # Roll back the failed end attempt. The rollback reverts the

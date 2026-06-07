@@ -353,6 +353,12 @@ export const enMessages = {
   "report.dimension.title": "Dimension scores",
   "report.dimension.vocabulary": "Vocabulary",
   "report.loading": "Generating report...",
+  "report.pending.title": "Analyzing your session",
+  "report.pending.description":
+    "We are transcribing, scoring, and building your report. This page updates automatically.",
+  "report.failed.title": "Report generation failed",
+  "report.failed.description":
+    "Something went wrong while analyzing this session. Please retry in a moment.",
   "report.metric.cefr.detail": "Estimated speaking level",
   "report.metric.cefr.label": "CEFR",
   "report.metric.nextTasks.detail": "Follow-up plan",
@@ -759,6 +765,10 @@ export const zhMessages: Record<TranslationKey, string> = {
   "report.dimension.title": "维度得分",
   "report.dimension.vocabulary": "词汇",
   "report.loading": "正在生成报告...",
+  "report.pending.title": "正在分析本次练习",
+  "report.pending.description": "我们正在转写、评分并生成报告，本页面会自动刷新。",
+  "report.failed.title": "报告生成失败",
+  "report.failed.description": "分析本次练习时出现问题，请稍后重试。",
   "report.metric.cefr.detail": "估算口语等级",
   "report.metric.cefr.label": "CEFR",
   "report.metric.nextTasks.detail": "后续计划",

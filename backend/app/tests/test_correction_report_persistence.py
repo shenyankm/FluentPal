@@ -1,4 +1,4 @@
-"""DB-level tests for create_correction / ensure_report persistence.
+"""DB-level tests for create_correction / report job persistence.
 
 These drive the real consuming code paths against the migrated test database
 used by the rest of the suite (no live model calls: BailianClient.chat_contract
@@ -7,13 +7,13 @@ is monkeypatched)."""
 import asyncio
 from typing import Any
 
-import backend.app.api.v1.practice as practice_mod
 import backend.app.api.v1.ws as ws_mod
 import pytest
 from backend.app.ai.bailian import STATUS_CONTRACT_MISMATCH, STATUS_SUCCESS
 from backend.app.core.config import get_settings
 from backend.app.db.models import ConversationTurn, Correction, ModelCallLog, PracticeSession, Scenario, User
 from backend.app.db.session import AsyncSessionLocal
+from backend.app.services import report_jobs
 from backend.app.tests.test_api import make_client  # ensures env + schema set up
 from sqlalchemy import select
 
@@ -147,7 +147,7 @@ def test_report_mismatch_persists_fallback(monkeypatch: pytest.MonkeyPatch) -> N
         async def fake_chat_json(self: Any, **_: Any) -> dict[str, Any]:
             return {"nope": 1}
 
-        monkeypatch.setattr(practice_mod.BailianClient, "chat_json", fake_chat_json)
+        monkeypatch.setattr(report_jobs.BailianClient, "chat_json", fake_chat_json)
         monkeypatch.setattr(get_settings(), "dashscope_api_key", "fake-key", raising=False)
 
         async def _run() -> tuple[float, dict[str, Any], str]:
@@ -155,8 +155,7 @@ def test_report_mismatch_persists_fallback(monkeypatch: pytest.MonkeyPatch) -> N
                 user = await db.get(User, user_id)
                 session = await db.get(PracticeSession, session_id)
                 assert user and session
-                report = await practice_mod.ensure_report(db, session, user)
-                await db.commit()
+                report = await report_jobs.queue_report(db, session, user.id)
                 log = (await db.execute(select(ModelCallLog).where(ModelCallLog.session_id == session_id, ModelCallLog.call_type == "report"))).scalars().first()
                 assert log is not None
                 return report.overall_score, dict(report.dimension_scores), log.status

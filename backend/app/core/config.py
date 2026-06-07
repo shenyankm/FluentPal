@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     redis_url: str | None = None
     rate_limit_per_minute: int = 600
 
+    report_queue_name: str = "fluentpal:reports"
+    report_worker_enabled: bool = False
+    report_job_max_attempts: int = 3
+
     dashscope_api_key: str | None = Field(default=None, repr=False)
     aliyun_bailian_endpoint: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     aliyun_bailian_text_model: str = "qwen-plus"

@@ -74,9 +74,13 @@ export type Correction = {
   status: string;
 };
 
+export type ReportStatus = "pending" | "ready" | "failed";
+
 export type Report = {
   id: string;
   session_id: string;
+  status: ReportStatus;
+  error?: string | null;
   overall_score: number;
   cefr_estimate: string;
   dimension_scores: Record<string, number>;

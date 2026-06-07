@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from backend.app.main import create_app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -248,16 +250,16 @@ def test_websocket_session_end_failure_recovers(monkeypatch: pytest.MonkeyPatch)
     import structlog
     from backend.app.api.v1 import ws as ws_module
 
-    real_ensure_report = ws_module.ensure_report
+    real_queue_report = ws_module.queue_report
     calls = {"count": 0}
 
-    async def flaky_ensure_report(db: object, session: object, user: object) -> object:
+    async def flaky_queue_report(db: Any, session: Any, user_id: str) -> object:
         calls["count"] += 1
         if calls["count"] == 1:
             raise RuntimeError("report backend exploded")
-        return await real_ensure_report(db, session, user)  # type: ignore[arg-type]
+        return await real_queue_report(db, session, user_id)
 
-    monkeypatch.setattr(ws_module, "ensure_report", flaky_ensure_report)
+    monkeypatch.setattr(ws_module, "queue_report", flaky_queue_report)
 
     with make_client() as client:
         token = auth_token(client)
