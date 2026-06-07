@@ -6,6 +6,7 @@ import type { Scenario } from "@/types/api";
 function mockResponse(body: string, ok: boolean): Response {
   return {
     ok,
+    status: ok ? 200 : 500,
     text: async () => body,
     json: async () => JSON.parse(body),
   } as unknown as Response;
@@ -53,6 +54,22 @@ describe("apiFetch error handling", () => {
 
     await expect(apiFetch("/api/v1/pronunciation/assess")).resolves.toEqual({ score: 88 });
   });
+
+  it("sends HttpOnly cookie credentials without bearer headers", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      void input;
+      void init;
+      return mockResponse(JSON.stringify({ data: { ok: true } }), true);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiFetch("/api/v1/history");
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.credentials).toBe("include");
+    const headers = init?.headers as Headers;
+    expect(headers.get("Authorization")).toBeNull();
+  });
 });
 
 describe("wsUrl", () => {
@@ -60,6 +77,10 @@ describe("wsUrl", () => {
     expect(wsUrl("/ws/practice/session-1", "token value")).toBe(
       "ws://localhost:8000/ws/practice/session-1?token=token%20value",
     );
+  });
+
+  it("omits the token query when none is supplied so cookie auth is used", () => {
+    expect(wsUrl("/ws/practice/session-1")).toBe("ws://localhost:8000/ws/practice/session-1");
   });
 });
 

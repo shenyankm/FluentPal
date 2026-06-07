@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api";
 
-const TOKEN_KEY = "fluentpal_token";
-
 function mockResponse(status: number, body: string): Response {
   return {
     ok: status >= 200 && status < 300,
@@ -25,16 +23,14 @@ function setPathname(pathname: string): void {
 
 describe("apiFetch 401 handling", () => {
   beforeEach(() => {
-    window.localStorage.setItem(TOKEN_KEY, "stale-token");
     setPathname("/dashboard");
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    window.localStorage.clear();
   });
 
-  it("clears the token and redirects to login on a 401 from a data endpoint", async () => {
+  it("redirects to login on a 401 from a data endpoint", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => mockResponse(401, "Unauthorized")),
@@ -42,7 +38,8 @@ describe("apiFetch 401 handling", () => {
 
     await expect(apiFetch("/api/v1/history")).rejects.toThrow("Unauthorized");
 
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBeNull();
+    // HttpOnly session cookies are cleared by the server on the 401, so the
+    // client only redirects to the login page.
     expect(window.location.assign).toHaveBeenCalledWith("/auth/login");
   });
 
@@ -56,9 +53,8 @@ describe("apiFetch 401 handling", () => {
       "Invalid credentials",
     );
 
-    // The login form keeps its own token state and inline error, so the
-    // interceptor must leave both the token and the location untouched.
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBe("stale-token");
+    // The login form keeps its own inline error, so the interceptor must leave
+    // the location untouched.
     expect(window.location.assign).not.toHaveBeenCalled();
   });
 
@@ -75,7 +71,7 @@ describe("apiFetch 401 handling", () => {
     expect(window.location.assign).not.toHaveBeenCalled();
   });
 
-  it("clears the token but avoids a redirect loop while already on an auth route", async () => {
+  it("avoids a redirect loop while already on an auth route", async () => {
     setPathname("/auth/login");
     vi.stubGlobal(
       "fetch",
@@ -84,7 +80,6 @@ describe("apiFetch 401 handling", () => {
 
     await expect(apiFetch("/api/v1/history")).rejects.toThrow("Unauthorized");
 
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(window.location.assign).not.toHaveBeenCalled();
   });
 
@@ -96,7 +91,6 @@ describe("apiFetch 401 handling", () => {
 
     await expect(apiFetch("/api/v1/history")).rejects.toThrow("Server error");
 
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBe("stale-token");
     expect(window.location.assign).not.toHaveBeenCalled();
   });
 });

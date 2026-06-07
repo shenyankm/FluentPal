@@ -33,7 +33,6 @@ vi.mock("@/components/app-shell", () => ({
 }));
 
 vi.mock("@/lib/api", () => ({
-  getToken: vi.fn(() => "test-token"),
   history: vi.fn(),
   learningPath: vi.fn(),
   dailyTasks: vi.fn(),

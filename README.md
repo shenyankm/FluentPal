@@ -130,7 +130,9 @@ Current V1 dependencies:
 - Realtime browser audio: continuous microphone capture uses the native browser AudioWorklet API (`frontend/public/worklets/pcm-capture-worklet.js`) and a native Web Audio playback queue; both are platform APIs and add no new package dependency.
 - Object storage integration: `StorageService` abstraction with local fallback, recording upload APIs, signed playback URLs, and Aliyun OSS environment variables in `.env.example`.
 
-Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, WebSocket practice gateway, the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, reconnect/barge-in handling, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+Original implementation in this repository includes the FastAPI async API surface, SQLAlchemy 2 Async V1 schema access, HttpOnly cookie session authentication with server-side refresh-token rotation and logout invalidation, WebSocket practice gateway, the long-lived realtime audio relay and deterministic fallback session, the browser AudioWorklet PCM capture path and Web Audio playback queue, reconnect/barge-in handling, recording asset flow, rate limiter, audit logging, scoring heuristics, mock/fallback Bailian client, Next.js user routes, Next.js admin routes, test suite, CI, and project configuration.
+
+The cookie-session migration adds no new third-party dependency: it reuses the existing PyJWT and passlib backend libraries and the Python standard library (`secrets`, `hashlib`) for opaque refresh tokens, and relies on the existing `fetch` `credentials: "include"` browser behavior on the frontend.
 
 ## Contribution Rules
 
