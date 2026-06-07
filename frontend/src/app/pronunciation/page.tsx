@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, Gauge, Mic, PauseCircle, Send, Target, Timer } from "lucide-react";
+import { Activity, AlertCircle, Gauge, Mic, PauseCircle, Send, Target, Timer } from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { MetricCard } from "@/components/metric-card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useI18n } from "@/i18n";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 import type { PronunciationAssessment } from "@/types/api";
 
@@ -21,19 +22,34 @@ const SOURCE_KEYS = {
   text: "pronunciation.source.text",
 } as const;
 
+const ASSESS_ERROR_KEYS: Record<string, TranslationKey> = {
+  audio_asset_not_found: "pronunciation.error.audioNotFound",
+  audio_asset_session_mismatch: "pronunciation.error.audioMismatch",
+  audio_asset_unreadable: "pronunciation.error.audioUnreadable",
+};
+
+function assessErrorKey(error: unknown): TranslationKey {
+  if (error instanceof Error && error.message in ASSESS_ERROR_KEYS) {
+    return ASSESS_ERROR_KEYS[error.message];
+  }
+  return "pronunciation.error.generic";
+}
+
+function formatRatio(value: number | string | undefined): string {
+  const ratio = Number(value);
+  if (!Number.isFinite(ratio)) {
+    return String(value ?? "");
+  }
+  return `${Math.round(ratio * 100)}%`;
+}
+
 export default function PronunciationPage() {
   const { t } = useI18n();
   const [text, setText] = useState("I am working on improving my spoken English.");
   const [audioAssetId, setAudioAssetId] = useState("");
   const [result, setResult] = useState<PronunciationAssessment | null>(null);
-
-  function formatRatio(value: number | string | undefined): string {
-    const ratio = Number(value);
-    if (!Number.isFinite(ratio)) {
-      return String(value ?? "");
-    }
-    return `${Math.round(ratio * 100)}%`;
-  }
+  const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
+  const [assessing, setAssessing] = useState(false);
 
   async function assess() {
     const body: Record<string, unknown> = {
@@ -42,15 +58,25 @@ export default function PronunciationPage() {
       duration_sec: 5,
       pause_sec: 0.5,
     };
-    if (audioAssetId.trim()) {
-      body.audio_asset_id = audioAssetId.trim();
+    const trimmedAudioAssetId = audioAssetId.trim();
+    if (trimmedAudioAssetId) {
+      body.audio_asset_id = trimmedAudioAssetId;
     }
-    setResult(
-      await apiFetch<PronunciationAssessment>("/api/v1/pronunciation/assess", {
-        method: "POST",
-        body: JSON.stringify(body),
-      }),
-    );
+
+    setErrorKey(null);
+    setAssessing(true);
+    try {
+      setResult(
+        await apiFetch<PronunciationAssessment>("/api/v1/pronunciation/assess", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      );
+    } catch (error) {
+      setErrorKey(assessErrorKey(error));
+    } finally {
+      setAssessing(false);
+    }
   }
 
   return (
@@ -83,10 +109,17 @@ export default function PronunciationPage() {
                 onChange={(event) => setAudioAssetId(event.target.value)}
               />
             </Field>
-            <Button onClick={() => void assess()}>
+            <Button disabled={assessing} onClick={() => void assess()}>
               <Send data-icon="inline-start" />
               {t("pronunciation.assess")}
             </Button>
+            {errorKey ? (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertTitle>{t("pronunciation.error.title")}</AlertTitle>
+                <AlertDescription>{t(errorKey)}</AlertDescription>
+              </Alert>
+            ) : null}
           </FieldGroup>
         </CardContent>
       </Card>
@@ -97,7 +130,7 @@ export default function PronunciationPage() {
               {t("pronunciation.source.label")}:
             </span>
             <Badge variant={result.source === "provider" ? "default" : "secondary"}>
-              {t(SOURCE_KEYS[result.source] ?? SOURCE_KEYS.text)}
+              {t(SOURCE_KEYS[result.source])}
             </Badge>
             {result.provider ? (
               <span className="text-xs text-muted-foreground">{result.provider}</span>
@@ -122,7 +155,7 @@ export default function PronunciationPage() {
             />
             <MetricCard
               label={t("pronunciation.metric.pause.label")}
-              value={String(result.pause_ratio)}
+              value={formatRatio(result.pause_ratio)}
               detail={t("pronunciation.metric.pause.detail")}
               icon={PauseCircle}
               accent="neutral"

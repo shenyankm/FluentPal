@@ -1,11 +1,8 @@
 """Speech-evaluation provider client for pronunciation assessment.
 
 Transcribes learner audio through Aliyun Bailian / DashScope's OpenAI-compatible
-``/chat/completions`` endpoint using the Qwen3-ASR-Flash model. DashScope's
-compatible mode does NOT expose an OpenAI-style multipart
-``/audio/transcriptions`` route; ASR is performed by posting JSON to
-``/chat/completions`` with the audio supplied inline as a base64 ``input_audio``
-data URI. The recognized text (``choices[0].message.content``) is returned to the
+``/chat/completions`` endpoint using Qwen3-ASR-Flash. The audio is sent inline
+as a base64 ``input_audio`` data URI and the recognized text is returned to the
 caller as a raw provider payload.
 
 When no API key is configured the client returns ``None`` so the caller can fall
@@ -70,18 +67,6 @@ class SpeechAssessmentClient:
         audio_format = _detect_audio_format(audio)
         audio_base64 = base64.b64encode(audio).decode("ascii")
         data_uri = f"data:audio/{audio_format};base64,{audio_base64}"
-
-        # Qwen3-ASR-Flash request shape (OpenAI-compatible /chat/completions):
-        # a single user turn whose only content part is the inline audio. ASR
-        # behaviour is tuned through ``asr_options``; the recognized text comes
-        # back in choices[0].message.content.
-        #
-        # NOTE: ``asr_options`` must be a TOP-LEVEL request field for a raw HTTP
-        # POST. The OpenAI SDK's ``extra_body`` argument only exists in the Python
-        # client, which unwraps it onto the top level before sending. Posting the
-        # JSON directly with an ``extra_body`` wrapper sends that key literally and
-        # DashScope never sees ``asr_options``. See the Qwen-ASR API reference:
-        # https://www.alibabacloud.com/help/en/model-studio/qwen-asr-api-reference
         payload: dict[str, Any] = {
             "model": self.settings.aliyun_bailian_asr_model,
             "messages": [

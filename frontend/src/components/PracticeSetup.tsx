@@ -88,6 +88,19 @@ export function PracticeSetup() {
   const displayItems = items ?? fallbackScenarios;
   const usingFallback = items === null;
 
+  const scenarioLabel = (value: string | null) =>
+    displayItems.find((scenario) => scenario.id === value)?.title ?? value ?? "";
+  const durationLabel = (value: string | null) =>
+    value ? t("practiceSetup.duration.minutes", { count: Number(value) / 60 }) : "";
+  const correctionLabel = (value: string | null) => {
+    const match = CORRECTION_MODES.find(([mode]) => mode === value);
+    return match ? t(match[1]) : (value ?? "");
+  };
+  const voiceLabel = (value: string | null) => {
+    const match = COACH_VOICES.find(([voice]) => voice === value);
+    return match ? t(match[1]) : (value ?? "");
+  };
+
   function applyDefaults(scenario: Scenario) {
     const config = defaultSessionConfig(scenario);
     setScenarioId(scenario.id);
@@ -239,7 +252,7 @@ export function PracticeSetup() {
                   className="w-full"
                   aria-label={t("practiceSetup.field.scenario")}
                 >
-                  <SelectValue />
+                  <SelectValue>{scenarioLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -276,7 +289,7 @@ export function PracticeSetup() {
                   className="w-full"
                   aria-label={t("practiceSetup.field.level")}
                 >
-                  <SelectValue />
+                  <SelectValue>{(value: string | null) => value ?? ""}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -300,7 +313,7 @@ export function PracticeSetup() {
                   className="w-full"
                   aria-label={t("practiceSetup.field.duration")}
                 >
-                  <SelectValue />
+                  <SelectValue>{durationLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -326,7 +339,7 @@ export function PracticeSetup() {
                   className="w-full"
                   aria-label={t("practiceSetup.field.correction")}
                 >
-                  <SelectValue />
+                  <SelectValue>{correctionLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -347,7 +360,7 @@ export function PracticeSetup() {
                   className="w-full"
                   aria-label={t("practiceSetup.field.voice")}
                 >
-                  <SelectValue />
+                  <SelectValue>{voiceLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>

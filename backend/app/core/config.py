@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 1440
 
-    database_url: str = "sqlite:///./fluentpal.db"
+    database_url: str = "postgresql+psycopg://fluentpal:fluentpal@localhost:5432/fluentpal"
     # Local/dev bootstrap: apply Alembic migrations on startup so the app is
     # runnable without a separate command. Set to false in production, where the
     # schema must be migrated explicitly via ``alembic upgrade head``.
@@ -33,11 +33,9 @@ class Settings(BaseSettings):
     aliyun_bailian_endpoint: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     aliyun_bailian_text_model: str = "qwen-plus"
     aliyun_bailian_speech_model: str = "qwen3-asr-flash-realtime"
-    # ASR model used for audio-file transcription over the OpenAI-compatible
-    # /chat/completions endpoint. DashScope compatible-mode does not expose an
-    # OpenAI-style multipart /audio/transcriptions route; only the
-    # Qwen3-ASR-Flash series accepts inline ``input_audio`` (base64 data URI or
-    # URL) on /chat/completions, so this defaults to qwen3-asr-flash.
+    # Qwen3-ASR-Flash accepts inline base64 audio over the OpenAI-compatible
+    # /chat/completions endpoint when ASR tuning is sent via top-level
+    # ``asr_options``.
     aliyun_bailian_asr_model: str = "qwen3-asr-flash"
     aliyun_bailian_realtime_model: str = "qwen3.5-omni-flash-realtime"
 

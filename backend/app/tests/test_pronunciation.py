@@ -118,10 +118,13 @@ def test_parse_provider_response_empty_choices_falls_back_to_text() -> None:
     assert metrics["transcript"] == "hello world"
 
 
+def test_parse_provider_response_tolerates_empty_payload() -> None:
+    metrics = parse_provider_response({}, text="hello world", reference_text=None)
+    assert metrics["transcript"] == "hello world"
+    assert 0 <= metrics["score"] <= 100
+
+
 def test_parse_provider_response_silence_keeps_metrics_consistent() -> None:
-    # A non-speech tone yields an empty transcript: completeness, speech_rate and
-    # intelligibility must all read low instead of the previous contradictory mix
-    # (completeness 0 yet intelligibility ~0.96).
     response = {
         "choices": [{"message": {"content": "", "role": "assistant"}, "finish_reason": "stop", "index": 0}],
         "model": "qwen3-asr-flash",
@@ -135,8 +138,6 @@ def test_parse_provider_response_silence_keeps_metrics_consistent() -> None:
 
 
 def _patch_transport(monkeypatch: pytest.MonkeyPatch, handler: Callable[[httpx.Request], httpx.Response]) -> dict[str, Any]:
-    """Route the client's httpx call through a MockTransport, no live network."""
-
     captured: dict[str, Any] = {}
 
     def _record(request: httpx.Request) -> httpx.Response:
@@ -157,8 +158,7 @@ def _patch_transport(monkeypatch: pytest.MonkeyPatch, handler: Callable[[httpx.R
 @pytest.mark.asyncio
 async def test_assess_audio_posts_asr_chat_completions_and_parses(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
-    get_settings_cache = speech_module.get_settings
-    get_settings_cache.cache_clear()
+    speech_module.get_settings.cache_clear()
 
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -174,7 +174,7 @@ async def test_assess_audio_posts_asr_chat_completions_and_parses(monkeypatch: p
         client = SpeechAssessmentClient()
         result = await client.assess_audio(audio=b"RIFFfake-wav-bytes", reference_text=None)
     finally:
-        get_settings_cache.cache_clear()
+        speech_module.get_settings.cache_clear()
 
     assert result is not None
     assert result["transcript"] == "hello there"
@@ -183,31 +183,28 @@ async def test_assess_audio_posts_asr_chat_completions_and_parses(monkeypatch: p
     assert request.url.path.endswith("/chat/completions")
     body = json.loads(request.read().decode())
     assert body["model"] == "qwen3-asr-flash"
-    # asr_options must be a TOP-LEVEL field (raw HTTP), with the expected tuning.
     assert body["asr_options"] == {"language": "en", "enable_itn": True}
-    # extra_body is an OpenAI-SDK-only wrapper; it must NOT leak into raw HTTP,
-    # which would hide asr_options from DashScope.
     assert "extra_body" not in body
-    # Audio payload must be base64-embedded inline, never sent as a raw bytes field.
+    assert "modalities" not in body
     audio_part = body["messages"][0]["content"][0]
     assert audio_part["type"] == "input_audio"
     assert audio_part["input_audio"]["data"].startswith("data:audio/wav;base64,")
+    assert len(body["messages"][0]["content"]) == 1
 
 
 @pytest.mark.asyncio
-async def test_assess_audio_logs_warning_and_falls_back_on_404(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+async def test_assess_audio_logs_warning_and_falls_back_on_404(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     monkeypatch.setenv("DASHSCOPE_API_KEY", "test-key")
-    get_settings_cache = speech_module.get_settings
-    get_settings_cache.cache_clear()
+    speech_module.get_settings.cache_clear()
 
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(404, text="")
 
     _patch_transport(monkeypatch, handler)
     provider_logger = speech_module.logger
-    # Alembic's fileConfig (run during another test's app startup) disables
-    # pre-existing loggers, which would silence this one. Re-enable + force
-    # WARNING and propagation so caplog's root handler captures the record.
     previous_level = provider_logger.level
     previous_disabled = provider_logger.disabled
     previous_propagate = provider_logger.propagate
@@ -222,12 +219,10 @@ async def test_assess_audio_logs_warning_and_falls_back_on_404(monkeypatch: pyte
         provider_logger.setLevel(previous_level)
         provider_logger.disabled = previous_disabled
         provider_logger.propagate = previous_propagate
-        get_settings_cache.cache_clear()
+        speech_module.get_settings.cache_clear()
 
-    # Graceful fallback to the heuristic.
     assert result is None
-    # Exactly one structured warning carrying the HTTP status, no silent swallow.
-    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and r.name == provider_logger.name]
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING and record.name == provider_logger.name]
     assert len(warnings) == 1
     assert "speech_assessment_provider_failed" in warnings[0].getMessage()
     assert "status=404" in warnings[0].getMessage()

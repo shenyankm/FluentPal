@@ -1,6 +1,9 @@
 import type {
   ApiEnvelope,
   AudioAsset,
+  DailyTaskItem,
+  LearningPathResponse,
+  MistakeItem,
   PracticeSession,
   Report,
   Scenario,
@@ -8,6 +11,7 @@ import type {
   ScenarioRubric,
   Turn,
   User,
+  VocabularyItem,
 } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
@@ -25,6 +29,19 @@ export function setToken(token: string): void {
 
 export function clearToken(): void {
   window.localStorage.removeItem("fluentpal_token");
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  const body = await response.text();
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    if (typeof parsed.detail === "string" && parsed.detail.length > 0) {
+      return parsed.detail;
+    }
+  } catch {
+    // Body was not JSON; fall back to the raw text below.
+  }
+  return body;
 }
 
 const LOGIN_PATH = "/auth/login";
@@ -66,7 +83,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     if (response.status === 401 && !isAuthEndpoint(path)) {
       handleUnauthenticated();
     }
-    throw new Error(await response.text());
+    throw new Error(await readErrorMessage(response));
   }
   const envelope = (await response.json()) as ApiEnvelope<T>;
   return envelope.data;
@@ -202,6 +219,22 @@ export async function uploadSessionAudio(
 
 export async function history(): Promise<PracticeSession[]> {
   return apiFetch<PracticeSession[]>("/api/v1/history");
+}
+
+export async function learningPath(): Promise<LearningPathResponse> {
+  return apiFetch<LearningPathResponse>("/api/v1/learning-path");
+}
+
+export async function dailyTasks(): Promise<DailyTaskItem[]> {
+  return apiFetch<DailyTaskItem[]>("/api/v1/daily-tasks");
+}
+
+export async function mistakes(): Promise<MistakeItem[]> {
+  return apiFetch<MistakeItem[]>("/api/v1/mistakes");
+}
+
+export async function vocabulary(): Promise<VocabularyItem[]> {
+  return apiFetch<VocabularyItem[]>("/api/v1/vocabulary");
 }
 
 export function wsUrl(path: string, token: string): string {

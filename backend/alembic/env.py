@@ -6,7 +6,11 @@ from backend.app.db.models import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Keep host-application loggers (for example ``uvicorn.error``) alive when
+    # migrations run inside backend startup, otherwise startup failures after
+    # an auto-migrate are logged to disabled loggers and the process exits
+    # silently.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

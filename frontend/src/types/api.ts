@@ -130,3 +130,55 @@ export type PronunciationAssessment = {
   feedback: Record<string, string>;
   created_at: string;
 };
+
+export type LearningPathStep = {
+  title?: string;
+  label?: string;
+  progress?: number;
+  status?: string;
+  [key: string]: unknown;
+};
+
+export type LearningPathItem = {
+  id: string;
+  title: string;
+  current_step: number;
+  plan: LearningPathStep[];
+};
+
+export type ReviewTaskItem = {
+  id: string;
+  title: string;
+  status: string;
+  task_type: string;
+};
+
+export type DailyTaskItem = {
+  id: string;
+  title: string;
+  status: string;
+  points: number;
+};
+
+export type LearningPathResponse = {
+  learning_paths: LearningPathItem[];
+  review_tasks: ReviewTaskItem[];
+  daily_tasks: DailyTaskItem[];
+};
+
+export type MistakeItem = {
+  id: string;
+  category: string;
+  original: string;
+  corrected: string;
+  note: string;
+  status: string;
+};
+
+export type VocabularyItem = {
+  id: string;
+  phrase: string;
+  translation: string;
+  example_sentence: string;
+  mastery: number;
+};
