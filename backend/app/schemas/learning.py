@@ -29,6 +29,34 @@ class PronunciationIn(BaseModel):
     audio_asset_id: str | None = None
 
 
+class RecommendedScenarioOut(BaseModel):
+    scenario_id: str | None = None
+    slug: str
+    title: str
+    level: str
+    reason: str
+
+
+class PhraseDrillOut(BaseModel):
+    phrase: str
+    reason: str
+
+
+class ReviewSuggestionOut(BaseModel):
+    kind: str
+    title: str
+    reason: str
+
+
+class RecommendationOut(BaseModel):
+    source: str
+    headline: str
+    evidence_signature: str
+    scenarios: list[RecommendedScenarioOut] = Field(default_factory=list)
+    phrase_drills: list[PhraseDrillOut] = Field(default_factory=list)
+    review_tasks: list[ReviewSuggestionOut] = Field(default_factory=list)
+
+
 class PronunciationAssessmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

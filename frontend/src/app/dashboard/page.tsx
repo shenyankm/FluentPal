@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { BookOpen, CheckCircle2, Flame, Mic, Play, Sparkles, TrendingUp } from "lucide-react";
 
 import { AppShell, PageHeader } from "@/components/app-shell";
@@ -20,8 +21,15 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAsyncResource } from "@/hooks/use-async-resource";
 import { useI18n, type TranslationKey } from "@/i18n";
-import { dailyTasks, history, learningPath, mistakes, vocabulary } from "@/lib/api";
-import type { LearningPathStep } from "@/types/api";
+import {
+  dailyTasks,
+  history,
+  learningPath,
+  mistakes,
+  recommendations,
+  vocabulary,
+} from "@/lib/api";
+import type { LearningPathStep, Recommendation } from "@/types/api";
 
 function stepLabel(step: LearningPathStep, index: number): string {
   return (
@@ -47,6 +55,7 @@ export default function DashboardPage() {
   const tasksRes = useAsyncResource(dailyTasks);
   const mistakesRes = useAsyncResource(mistakes);
   const vocabularyRes = useAsyncResource(vocabulary);
+  const recommendationsRes = useAsyncResource(recommendations);
 
   const sessions = historyRes.data ?? [];
   const tasks = tasksRes.data ?? [];
@@ -295,25 +304,106 @@ export default function DashboardPage() {
 
         <Card className="rounded-lg bg-sidebar text-sidebar-foreground">
           <CardHeader>
-            <CardTitle>{t("dashboard.insight.title")}</CardTitle>
+            <CardTitle>{t("dashboard.recommendations.title")}</CardTitle>
             <CardDescription className="text-sidebar-foreground/70">
-              {t("dashboard.insight.description")}
+              {t("dashboard.recommendations.description")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <p className="text-sm text-sidebar-foreground/70">{t("dashboard.insight.empty")}</p>
+            <RecommendationsPanel
+              loading={recommendationsRes.loading}
+              error={recommendationsRes.error}
+              data={recommendationsRes.data}
+            />
             <Button
               className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/85"
               nativeButton={false}
-              render={<Link href="/practice/new" />}
+              render={<Link href="/scenarios" />}
             >
               <BookOpen data-icon="inline-start" />
-              {t("dashboard.continuePlan")}
+              {t("dashboard.recommendations.cta")}
             </Button>
           </CardContent>
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+function RecommendationsPanel({
+  loading,
+  error,
+  data,
+}: {
+  loading: boolean;
+  error: string | null;
+  data: Recommendation | null;
+}) {
+  const { t } = useI18n();
+
+  if (loading) {
+    return (
+      <p className="text-sm text-sidebar-foreground/70">{t("dashboard.recommendations.loading")}</p>
+    );
+  }
+  if (error || !data) {
+    return (
+      <p className="text-sm text-sidebar-foreground/70">{t("dashboard.recommendations.error")}</p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm font-medium">{data.headline}</p>
+
+      {data.scenarios.length > 0 ? (
+        <RecommendationGroup label={t("dashboard.recommendations.scenarios")}>
+          {data.scenarios.map((scenario) => (
+            <RecommendationRow
+              key={`scenario-${scenario.slug}`}
+              title={scenario.title}
+              reason={scenario.reason}
+            />
+          ))}
+        </RecommendationGroup>
+      ) : null}
+
+      {data.phrase_drills.length > 0 ? (
+        <RecommendationGroup label={t("dashboard.recommendations.phrases")}>
+          {data.phrase_drills.map((drill, index) => (
+            <RecommendationRow key={`phrase-${index}`} title={drill.phrase} reason={drill.reason} />
+          ))}
+        </RecommendationGroup>
+      ) : null}
+
+      {data.review_tasks.length > 0 ? (
+        <RecommendationGroup label={t("dashboard.recommendations.review")}>
+          {data.review_tasks.map((task, index) => (
+            <RecommendationRow key={`review-${index}`} title={task.title} reason={task.reason} />
+          ))}
+        </RecommendationGroup>
+      ) : null}
+    </div>
+  );
+}
+
+function RecommendationGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-semibold uppercase tracking-wide text-sidebar-foreground/60">
+        {label}
+      </p>
+      <div className="flex flex-col gap-2">{children}</div>
+    </div>
+  );
+}
+
+function RecommendationRow({ title, reason }: { title: string; reason: string }) {
+  return (
+    <div className="rounded-lg border border-sidebar-foreground/15 bg-sidebar-foreground/5 p-3">
+      <p className="text-sm font-medium">{title}</p>
+      <p className="text-xs text-sidebar-foreground/70">{reason}</p>
+    </div>
   );
 }
 

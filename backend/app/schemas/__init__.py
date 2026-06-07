@@ -1,7 +1,11 @@
 from backend.app.schemas.common import APIEnvelope as APIEnvelope
 from backend.app.schemas.learning import FeedbackIn as FeedbackIn
+from backend.app.schemas.learning import PhraseDrillOut as PhraseDrillOut
 from backend.app.schemas.learning import PronunciationAssessmentOut as PronunciationAssessmentOut
 from backend.app.schemas.learning import PronunciationIn as PronunciationIn
+from backend.app.schemas.learning import RecommendationOut as RecommendationOut
+from backend.app.schemas.learning import RecommendedScenarioOut as RecommendedScenarioOut
+from backend.app.schemas.learning import ReviewSuggestionOut as ReviewSuggestionOut
 from backend.app.schemas.learning import VocabularyIn as VocabularyIn
 from backend.app.schemas.practice import AudioAssetOut as AudioAssetOut
 from backend.app.schemas.practice import CorrectionOut as CorrectionOut
@@ -39,6 +43,7 @@ __all__ = [
     "LoginIn",
     "PhraseIn",
     "PhraseOut",
+    "PhraseDrillOut",
     "PracticeSessionIn",
     "PracticeSessionOut",
     "ProfileIn",
@@ -48,8 +53,11 @@ __all__ = [
     "PronunciationIn",
     "RealtimeEvent",
     "RealtimeTokenOut",
+    "RecommendationOut",
+    "RecommendedScenarioOut",
     "RegisterIn",
     "ReportOut",
+    "ReviewSuggestionOut",
     "RubricIn",
     "RubricOut",
     "ScenarioIn",

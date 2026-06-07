@@ -179,6 +179,36 @@ export type MistakeItem = {
   status: string;
 };
 
+export type RecommendedScenario = {
+  scenario_id: string | null;
+  slug: string;
+  title: string;
+  level: string;
+  reason: string;
+};
+
+export type PhraseDrill = {
+  phrase: string;
+  reason: string;
+};
+
+export type ReviewSuggestion = {
+  kind: string;
+  title: string;
+  reason: string;
+};
+
+export type RecommendationSource = "evidence" | "onboarding" | "fallback";
+
+export type Recommendation = {
+  source: RecommendationSource;
+  headline: string;
+  evidence_signature: string;
+  scenarios: RecommendedScenario[];
+  phrase_drills: PhraseDrill[];
+  review_tasks: ReviewSuggestion[];
+};
+
 export type VocabularyItem = {
   id: string;
   phrase: string;

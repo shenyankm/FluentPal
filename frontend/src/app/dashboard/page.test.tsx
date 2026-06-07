@@ -24,6 +24,7 @@ import type {
   LearningPathResponse,
   MistakeItem,
   PracticeSession,
+  Recommendation,
   VocabularyItem,
 } from "@/types/api";
 
@@ -38,6 +39,7 @@ vi.mock("@/lib/api", () => ({
   dailyTasks: vi.fn(),
   mistakes: vi.fn(),
   vocabulary: vi.fn(),
+  recommendations: vi.fn(),
 }));
 
 const mockHistory = vi.mocked(api.history);
@@ -45,6 +47,57 @@ const mockLearningPath = vi.mocked(api.learningPath);
 const mockDailyTasks = vi.mocked(api.dailyTasks);
 const mockMistakes = vi.mocked(api.mistakes);
 const mockVocabulary = vi.mocked(api.vocabulary);
+const mockRecommendations = vi.mocked(api.recommendations);
+
+const sampleRecommendation: Recommendation = {
+  source: "evidence",
+  headline: "Focus next on your recurring grammar mistakes.",
+  evidence_signature: "sig-1",
+  scenarios: [
+    {
+      scenario_id: "scenario-1",
+      slug: "behavioral-interview",
+      title: "Behavioral Interview",
+      level: "B1",
+      reason: "Matches your goal: interview.",
+    },
+  ],
+  phrase_drills: [
+    { phrase: "Let me give you a concrete example.", reason: "Recommended by your latest report." },
+  ],
+  review_tasks: [
+    {
+      kind: "error_category",
+      title: "Review your recurring grammar mistakes.",
+      reason: "This error type appears repeatedly across your sessions.",
+    },
+  ],
+};
+
+const onboardingRecommendation: Recommendation = {
+  source: "onboarding",
+  headline: "Begin your first guided speaking session.",
+  evidence_signature: "sig-new",
+  scenarios: [
+    {
+      scenario_id: "scenario-1",
+      slug: "behavioral-interview",
+      title: "Behavioral Interview",
+      level: "B1",
+      reason: "A fresh scenario to broaden your speaking practice.",
+    },
+  ],
+  phrase_drills: [
+    { phrase: "Could you clarify what you mean by that?", reason: "Keeps a conversation flowing." },
+  ],
+  review_tasks: [
+    {
+      kind: "onboarding",
+      title: "Set a daily speaking goal.",
+      reason: "A routine makes progress measurable.",
+    },
+  ],
+};
 
 function renderDashboard() {
   return render(
@@ -122,6 +175,9 @@ describe("DashboardPage", () => {
     mockDailyTasks.mockReset();
     mockMistakes.mockReset();
     mockVocabulary.mockReset();
+    mockRecommendations.mockReset();
+    // Recommendations resolve independently; individual tests override as needed.
+    mockRecommendations.mockResolvedValue(sampleRecommendation);
   });
 
   afterEach(() => {
@@ -154,6 +210,34 @@ describe("DashboardPage", () => {
     await waitFor(() => expect(screen.getByText("Review STAR answer")).toBeTruthy());
     expect(screen.getByText("I am happy")).toBeTruthy();
     expect(screen.getByText("concrete example")).toBeTruthy();
+
+    // Adaptive recommendations render with their headline and reasons.
+    expect(screen.getByText("Focus next on your recurring grammar mistakes.")).toBeTruthy();
+    expect(screen.getByText("Review your recurring grammar mistakes.")).toBeTruthy();
+    expect(
+      screen.getByText("This error type appears repeatedly across your sessions."),
+    ).toBeTruthy();
+  });
+
+  it("shows the recommendations error state without breaking other sections", async () => {
+    mockHistory.mockResolvedValue([sampleSession]);
+    mockLearningPath.mockResolvedValue(samplePath);
+    mockDailyTasks.mockResolvedValue(sampleTasks);
+    mockMistakes.mockResolvedValue(sampleMistakes);
+    mockVocabulary.mockResolvedValue(sampleVocabulary);
+    mockRecommendations.mockRejectedValue(new Error("recommendations_failed"));
+
+    renderDashboard();
+
+    // The recommendations panel surfaces its own error state.
+    await waitFor(() =>
+      expect(
+        screen.getByText("Could not load recommendations. Other data is unaffected."),
+      ).toBeTruthy(),
+    );
+
+    // Other sections still render despite the recommendations failure.
+    expect(screen.getByText("Interview Confidence Path")).toBeTruthy();
   });
 
   it("shows onboarding and empty states for a brand-new user", async () => {
@@ -162,6 +246,7 @@ describe("DashboardPage", () => {
     mockDailyTasks.mockResolvedValue([]);
     mockMistakes.mockResolvedValue([]);
     mockVocabulary.mockResolvedValue([]);
+    mockRecommendations.mockResolvedValue(onboardingRecommendation);
 
     renderDashboard();
 
@@ -170,6 +255,12 @@ describe("DashboardPage", () => {
     expect(
       screen.getByText("No learning path yet. Complete a session to generate one."),
     ).toBeTruthy();
+
+    // A brand-new user still receives useful onboarding recommendations.
+    await waitFor(() =>
+      expect(screen.getByText("Begin your first guided speaking session.")).toBeTruthy(),
+    );
+    expect(screen.getByText("Set a daily speaking goal.")).toBeTruthy();
   });
 
   it("keeps rendering other sections when one data source fails", async () => {

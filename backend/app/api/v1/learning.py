@@ -10,8 +10,9 @@ from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, scalars_all, serialize_many
 from backend.app.db.models import AudioAsset, DailyTask, LearningPath, MistakeItem, PracticeSession, PronunciationAssessment, ReviewTask, User, UserFeedback, VocabularyItem
 from backend.app.db.session import get_db
-from backend.app.schemas import APIEnvelope, FeedbackIn, PracticeSessionOut, PronunciationAssessmentOut, PronunciationIn, VocabularyIn
+from backend.app.schemas import APIEnvelope, FeedbackIn, PracticeSessionOut, PronunciationAssessmentOut, PronunciationIn, RecommendationOut, VocabularyIn
 from backend.app.services.pronunciation import fallback_assessment, parse_provider_response
+from backend.app.services.recommendations import get_or_refresh_snapshot
 from backend.app.services.storage import StorageService
 
 router = APIRouter()
@@ -91,6 +92,20 @@ async def learning_path(current_user: Annotated[User, Depends(get_current_user)]
 async def daily_tasks(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
     tasks = await scalars_all(db, select(DailyTask).where(DailyTask.user_id == current_user.id))
     return envelope([{"id": task.id, "title": task.title, "status": task.status, "points": task.points} for task in tasks])
+
+
+@router.get("/recommendations", response_model=APIEnvelope)
+async def recommendations(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
+    """Return adaptive next-step recommendations derived from practice evidence.
+
+    The response is a stable, persisted snapshot of next scenarios, phrase
+    drills, and review tasks (each with a reason). Brand-new users receive
+    useful onboarding recommendations before any session exists, and the
+    deterministic fallback keeps the surface populated with no provider.
+    """
+
+    snapshot = await get_or_refresh_snapshot(db, current_user)
+    return envelope(RecommendationOut.model_validate(snapshot).model_dump(mode="json"))
 
 
 @router.post("/feedback", response_model=APIEnvelope)
