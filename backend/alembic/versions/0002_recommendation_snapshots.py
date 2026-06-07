@@ -9,7 +9,7 @@ counts used to derive them, keeping recommendations reproducible and auditable
 between regenerations.
 
 Revision ID: 0002_recommendation_snapshots
-Revises: 0001_initial_v1_schema
+Revises: 0002_session_report_status
 Create Date: 2026-06-07
 """
 
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0002_recommendation_snapshots"
-down_revision = "0001_initial_v1_schema"
+down_revision = "0002_session_report_status"
 branch_labels = None
 depends_on = None
 

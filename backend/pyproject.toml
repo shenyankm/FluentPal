@@ -36,3 +36,26 @@ check_untyped_defs = true
 addopts = "-q"
 testpaths = ["backend/app/tests"]
 pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["backend/app"]
+omit = [
+  "*/tests/*",
+  "*/__init__.py",
+]
+
+[tool.coverage.report]
+fail_under = 75
+show_missing = true
+skip_covered = false
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "if __name__ == .__main__.:",
+]
+
+[tool.coverage.html]
+directory = "backend/htmlcov"
+
+[tool.coverage.xml]
+output = "backend/coverage.xml"

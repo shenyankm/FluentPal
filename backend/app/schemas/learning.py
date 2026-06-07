@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class VocabularyIn(BaseModel):
@@ -20,10 +21,12 @@ class FeedbackIn(BaseModel):
 
 
 class PronunciationIn(BaseModel):
-    text: str
+    text: str = ""
     reference_text: str | None = None
     duration_sec: float = 5.0
     pause_sec: float = 0.5
+    session_id: str | None = None
+    audio_asset_id: str | None = None
 
 
 class RecommendationsOut(BaseModel):
@@ -31,3 +34,25 @@ class RecommendationsOut(BaseModel):
     signals: dict[str, int]
     items: list[dict[str, Any]]
     generated_at: str | None = None
+
+
+class PronunciationAssessmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    session_id: str | None
+    audio_asset_id: str | None
+    source: str
+    provider: str | None
+    text: str
+    reference_text: str | None
+    speech_rate_wpm: float
+    pause_ratio: float
+    filler_count: int
+    repetition_count: int
+    completeness: float
+    intelligibility: float
+    score: float
+    feedback: dict[str, Any]
+    created_at: datetime

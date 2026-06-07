@@ -12,6 +12,7 @@ from backend.app.db.models.operations import KnowledgeChunk as KnowledgeChunk
 from backend.app.db.models.operations import KnowledgeDocument as KnowledgeDocument
 from backend.app.db.models.operations import ModelCallLog as ModelCallLog
 from backend.app.db.models.operations import ModelConfig as ModelConfig
+from backend.app.db.models.operations import RefreshSession as RefreshSession
 from backend.app.db.models.operations import UserFeedback as UserFeedback
 from backend.app.db.models.practice import AudioAsset as AudioAsset
 from backend.app.db.models.practice import ConversationTurn as ConversationTurn
@@ -48,6 +49,7 @@ __all__ = [
     "PromptVersion",
     "PronunciationAssessment",
     "RecommendationSnapshot",
+    "RefreshSession",
     "ReviewTask",
     "Rubric",
     "RubricDimension",

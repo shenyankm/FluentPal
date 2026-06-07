@@ -1,24 +1,8 @@
-import os
-from pathlib import Path
+from typing import Any
 
-DEFAULT_TEST_DATABASE_URL = "sqlite:///./test_fluentpal.db"
-os.environ.setdefault("DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
-os.environ["JWT_SECRET"] = "test-secret"
-for key in [
-    "DASHSCOPE_API_KEY",
-    "ALIYUN_OSS_ENDPOINT",
-    "ALIYUN_OSS_BUCKET",
-    "ALIYUN_OSS_ACCESS_KEY_ID",
-    "ALIYUN_OSS_ACCESS_KEY_SECRET",
-]:
-    os.environ[key] = ""
-
+import pytest
 from backend.app.main import create_app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-
-DB_PATH = Path("test_fluentpal.db")
-if os.environ["DATABASE_URL"] == DEFAULT_TEST_DATABASE_URL and DB_PATH.exists():
-    DB_PATH.unlink()
 
 
 def make_client() -> TestClient:
@@ -246,7 +230,10 @@ def test_admin_crud_openapi_and_websocket_flow() -> None:
 
         with client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws:
             assert ws.receive_json()["type"] == "session.ready"
+            # audio.append only buffers the draft; audio.commit ends the utterance
+            # and materializes the single turn that emits the deltas below.
             ws.send_json({"type": "audio.append", "payload": {"text": "I want improve my support English."}})
+            ws.send_json({"type": "audio.commit", "payload": {"text": "I want improve my support English."}})
             event_types = [ws.receive_json()["type"], ws.receive_json()["type"], ws.receive_json()["type"]]
             assert "input.transcript.delta" in event_types
             assert "ai.text.delta" in event_types
@@ -257,3 +244,64 @@ def test_admin_crud_openapi_and_websocket_flow() -> None:
         assert client.get("/api/v1/admin/model-logs", headers=admin_headers).status_code == 200
         phrase_id = phrase.json()["data"]["id"]
         assert client.delete(f"/api/v1/admin/phrases/{phrase_id}", headers=admin_headers).status_code == 200
+
+
+def test_websocket_session_end_failure_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    import structlog
+    from backend.app.api.v1 import ws as ws_module
+
+    real_queue_report = ws_module.queue_report
+    calls = {"count": 0}
+
+    async def flaky_queue_report(db: Any, session: Any, user_id: str) -> object:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("report backend exploded")
+        return await real_queue_report(db, session, user_id)
+
+    monkeypatch.setattr(ws_module, "queue_report", flaky_queue_report)
+
+    with make_client() as client:
+        token = auth_token(client)
+        headers = {"Authorization": f"Bearer {token}"}
+
+        scenario = client.get("/api/v1/scenarios").json()["data"][0]
+        session_response = client.post(
+            "/api/v1/practice/sessions",
+            headers=headers,
+            json={
+                "scenario_id": scenario["id"],
+                "level": "B1",
+                "duration_sec": 600,
+                "correction_mode": "after_turn",
+                "coach_voice": "default_female",
+                "ai_role": "interviewer",
+                "user_role": "candidate",
+                "learning_goals": ["stay concise"],
+            },
+        )
+        assert session_response.status_code == 200, session_response.text
+        session_id = session_response.json()["data"]["session"]["id"]
+
+        with (
+            structlog.testing.capture_logs() as logs,
+            client.websocket_connect(f"/ws/practice/{session_id}?token={token}") as ws,
+        ):
+            assert ws.receive_json()["type"] == "session.ready"
+
+            # First end attempt fails server-side: a structured error event
+            # is delivered and the connection stays open for a retry.
+            ws.send_json({"type": "end", "payload": {}})
+            error_event = ws.receive_json()
+            assert error_event["type"] == "session.error"
+            assert error_event["payload"]["reason"] == "report_failed"
+
+            # Retry succeeds once report generation stops raising.
+            ws.send_json({"type": "end", "payload": {}})
+            assert ws.receive_json()["type"] == "session.ended"
+
+        assert calls["count"] == 2
+        warnings = [entry for entry in logs if entry.get("event") == "practice.session.end_failed"]
+        assert len(warnings) == 1
+        assert warnings[0]["log_level"] == "warning"
+        assert warnings[0]["error"] == "RuntimeError"

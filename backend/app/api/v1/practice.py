@@ -1,16 +1,15 @@
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.ai.bailian import BailianClient
 from backend.app.api.deps import get_current_user
 from backend.app.api.v1.common import add_audit, ensure_audio_owner, ensure_session_owner, envelope, next_turn_index, scalar_first, scalars_all, serialize_many
 from backend.app.core.config import get_settings
-from backend.app.core.security import create_access_token
-from backend.app.db.models import AudioAsset, ConversationTurn, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, VocabularyItem, utcnow
+from backend.app.core.security import create_realtime_token as issue_realtime_access_token
+from backend.app.db.models import AudioAsset, ConversationTurn, PracticeSession, Scenario, SessionReport, TranscriptSegment, User, utcnow
 from backend.app.db.session import get_db
 from backend.app.schemas import (
     APIEnvelope,
@@ -23,6 +22,7 @@ from backend.app.schemas import (
     TurnOut,
 )
 from backend.app.services.recommendations import generate_snapshot
+from backend.app.services.report_jobs import queue_report
 from backend.app.services.storage import StorageService
 
 router = APIRouter()
@@ -37,16 +37,20 @@ async def create_practice_session(payload: PracticeSessionIn, current_user: Anno
     await db.flush()
     add_audit(db, current_user, "practice.session.create", "practice_session", session.id)
     await db.commit()
-    data = CreateSessionOut(session=PracticeSessionOut.model_validate(session), ws_url=f"/ws/practice/{session.id}", client_session_token=create_access_token(current_user.id, current_user.role))
+    data = CreateSessionOut(
+        session=PracticeSessionOut.model_validate(session), ws_url=f"/ws/practice/{session.id}", client_session_token=issue_realtime_access_token(current_user.id, current_user.role)
+    )
     return envelope(data.model_dump(mode="json"))
 
 
 @router.post("/realtime/token", response_model=APIEnvelope)
-async def create_realtime_token(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)], session_id: str | None = None) -> APIEnvelope:
+async def issue_realtime_token(current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)], session_id: str | None = None) -> APIEnvelope:
     if session_id:
         await ensure_session_owner(db, session_id, current_user)
-    settings = get_settings()
-    data = RealtimeTokenOut(client_session_token=create_access_token(current_user.id, current_user.role), expires_in_sec=settings.access_token_expire_minutes * 60, ws_base_url="/ws/practice")
+    expires_minutes = 10
+    data = RealtimeTokenOut(
+        client_session_token=issue_realtime_access_token(current_user.id, current_user.role, expires_minutes=expires_minutes), expires_in_sec=expires_minutes * 60, ws_base_url="/ws/practice"
+    )
     return envelope(data.model_dump(mode="json"))
 
 
@@ -108,10 +112,9 @@ async def end_practice_session(session_id: str, current_user: Annotated[User, De
     session = await ensure_session_owner(db, session_id, current_user)
     session.status = "ended"
     session.ended_at = utcnow()
-    report = await ensure_report(db, session, current_user)
-    await db.flush()
-    await generate_snapshot(db, current_user)
     add_audit(db, current_user, "practice.session.end", "practice_session", session.id)
+    report = await queue_report(db, session, current_user.id)
+    await generate_snapshot(db, current_user)
     await db.commit()
     return envelope(ReportOut.model_validate(report).model_dump(mode="json"))
 
@@ -148,36 +151,8 @@ async def regenerate_reply(session_id: str, current_user: Annotated[User, Depend
 @router.get("/practice/sessions/{session_id}/report", response_model=APIEnvelope)
 async def get_report(session_id: str, current_user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]) -> APIEnvelope:
     session = await ensure_session_owner(db, session_id, current_user)
-    report = await ensure_report(db, session, current_user)
-    await db.commit()
+    report = await scalar_first(db, select(SessionReport).where(SessionReport.session_id == session.id))
+    if report is None:
+        report = await queue_report(db, session, current_user.id)
+        await db.commit()
     return envelope(ReportOut.model_validate(report).model_dump(mode="json"))
-
-
-async def ensure_report(db: AsyncSession, session: PracticeSession, user: User) -> SessionReport:
-    existing = await scalar_first(db, select(SessionReport).where(SessionReport.session_id == session.id))
-    if existing:
-        return cast(SessionReport, existing)
-    turns = await scalars_all(db, select(ConversationTurn).where(ConversationTurn.session_id == session.id).order_by(ConversationTurn.turn_index))
-    transcript = "\n".join(f"{turn.speaker}: {turn.text}" for turn in turns)
-    report_json = await BailianClient().chat_json(
-        purpose="report",
-        messages=[{"role": "system", "content": "Return a JSON English speaking practice report."}, {"role": "user", "content": transcript or "No transcript available."}],
-    )
-    report = SessionReport(
-        user_id=user.id,
-        session_id=session.id,
-        overall_score=float(report_json.get("overall_score", 78)),
-        cefr_estimate=str(report_json.get("cefr_estimate", "B1")),
-        dimension_scores=report_json.get("dimension_scores", {}),
-        summary_zh=str(report_json.get("summary_zh", "")),
-        summary_en=str(report_json.get("summary_en", "")),
-        strengths=report_json.get("strengths", []),
-        weaknesses=report_json.get("weaknesses", []),
-        top_corrections=report_json.get("top_corrections", []),
-        recommended_phrases=report_json.get("recommended_phrases", []),
-        next_actions=report_json.get("next_actions", []),
-    )
-    db.add(report)
-    for phrase in report.recommended_phrases[:3]:
-        db.add(VocabularyItem(user_id=user.id, phrase=phrase, example_sentence=phrase))
-    return report

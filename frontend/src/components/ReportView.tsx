@@ -10,8 +10,46 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useI18n } from "@/i18n";
+import type { TranslationKey } from "@/i18n";
 import { mediaUrl, sessionAudioAssets, sessionReport, sessionTurns } from "@/lib/api";
 import type { AudioAsset, Report, Turn } from "@/types/api";
+
+const KNOWN_DIMENSIONS = [
+  "fluency",
+  "grammar",
+  "interaction",
+  "pronunciation",
+  "task_completion",
+  "vocabulary",
+] as const;
+
+const KNOWN_DIMENSION_SET = new Set<string>(KNOWN_DIMENSIONS);
+
+/**
+ * Turns an unknown snake_case dimension key into a humanized Title Case label
+ * so future report dimensions never render as a raw key (e.g. "task_completion").
+ */
+export function humanizeDimensionKey(key: string): string {
+  return key
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+/**
+ * Resolves a localized label for a report dimension key. Known dimensions use
+ * the i18n catalog; unknown keys fall back to a humanized Title Case label.
+ */
+export function dimensionLabel(
+  key: string,
+  t: (key: TranslationKey, values?: Record<string, string | number>) => string,
+): string {
+  if (KNOWN_DIMENSION_SET.has(key)) {
+    return t(`report.dimension.${key}` as TranslationKey);
+  }
+  return humanizeDimensionKey(key);
+}
 
 export function ReportView() {
   const params = useParams<{ sessionId: string }>();
@@ -25,6 +63,7 @@ export function ReportView() {
       setReport({
         id: "demo-report",
         session_id: "demo-session",
+        status: "ready",
         overall_score: 78,
         cefr_estimate: "B1",
         dimension_scores: {
@@ -44,15 +83,37 @@ export function ReportView() {
       });
       return;
     }
-    sessionReport(params.sessionId)
-      .then(setReport)
-      .catch(() => undefined);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const poll = () => {
+      sessionReport(params.sessionId)
+        .then((next) => {
+          if (!active) {
+            return;
+          }
+          setReport(next);
+          if (next.status === "pending") {
+            timer = setTimeout(poll, 3000);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    poll();
     sessionTurns(params.sessionId)
       .then(setTurns)
       .catch(() => undefined);
     sessionAudioAssets(params.sessionId)
       .then(setAudioAssets)
       .catch(() => undefined);
+
+    return () => {
+      active = false;
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
   }, [params.sessionId]);
 
   if (!report) {
@@ -63,17 +124,36 @@ export function ReportView() {
     );
   }
 
+  if (report.status === "pending") {
+    return (
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>{t("report.pending.title")}</CardTitle>
+          <CardDescription>{t("report.pending.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>{t("report.loading")}</CardContent>
+      </Card>
+    );
+  }
+
+  if (report.status === "failed") {
+    return (
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>{t("report.failed.title")}</CardTitle>
+          <CardDescription>{t("report.failed.description")}</CardDescription>
+        </CardHeader>
+        {report.error ? (
+          <CardContent className="text-sm text-muted-foreground">{report.error}</CardContent>
+        ) : null}
+      </Card>
+    );
+  }
+
   const summary =
     locale === "zh-CN"
       ? report.summary_zh || report.summary_en
       : report.summary_en || report.summary_zh;
-  const dimensionLabels: Record<string, string> = {
-    fluency: t("report.dimension.fluency"),
-    grammar: t("report.dimension.grammar"),
-    interaction: t("report.dimension.interaction"),
-    pronunciation: t("report.dimension.pronunciation"),
-    vocabulary: t("report.dimension.vocabulary"),
-  };
   const speakerLabels: Record<string, string> = {
     ai: t("practiceRoom.speaker.ai"),
     system: t("practiceRoom.speaker.system"),
@@ -134,7 +214,7 @@ export function ReportView() {
           <CardContent className="flex flex-col gap-4">
             {Object.entries(report.dimension_scores).map(([key, value]) => (
               <Progress key={key} value={Math.min(100, value)}>
-                <ProgressLabel>{dimensionLabels[key] ?? key}</ProgressLabel>
+                <ProgressLabel>{dimensionLabel(key, t)}</ProgressLabel>
                 <span className="ml-auto text-sm text-muted-foreground tabular-nums">{value}</span>
               </Progress>
             ))}

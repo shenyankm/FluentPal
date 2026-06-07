@@ -13,14 +13,21 @@ All normal responses use:
 }
 ```
 
-Authentication uses `Authorization: Bearer <access_token>`.
+Browser authentication uses HttpOnly session cookies. `POST /auth/register`
+and `POST /auth/login` set an access cookie plus a refresh cookie; the response
+body still includes an access token for programmatic clients that cannot use
+cookies. Authenticated browser requests must send `credentials: "include"`.
+
+Programmatic clients may use `Authorization: Bearer <access_token>`. Realtime
+WebSocket practice authenticates with the session cookie when available, or with
+a short-lived scoped token from `POST /realtime/token`.
 
 ## Auth And User
 
-- `POST /auth/register`: create account and return an access token.
-- `POST /auth/login`: authenticate with email/password.
-- `POST /auth/refresh`: issue a fresh access token.
-- `POST /auth/logout`: client-side logout acknowledgement.
+- `POST /auth/register`: create account, set session cookies, and return an access token for programmatic clients.
+- `POST /auth/login`: authenticate with email/password, set session cookies, and return an access token for programmatic clients.
+- `POST /auth/refresh`: rotate the refresh session and issue fresh session cookies.
+- `POST /auth/logout`: revoke the active refresh session and clear session cookies.
 - `GET /me`: return current user.
 - `PATCH /me/profile`: update native language, CEFR target, goals, industry, accent, and daily goal.
 - `PATCH /me/settings`: update audio saving, correction mode, voice, and UI language.
@@ -47,7 +54,7 @@ Authentication uses `Authorization: Bearer <access_token>`.
 - `POST /practice/sessions/{session_id}/hint`: return one speaking hint.
 - `POST /practice/sessions/{session_id}/regenerate`: regenerate an AI reply.
 - `GET /practice/sessions/{session_id}/report`: return or generate the session report.
-- `WS /ws/practice/{session_id}?token=...`: realtime practice gateway.
+- `WS /ws/practice/{session_id}?token=...`: realtime practice gateway. The handshake accepts the HttpOnly session cookie or a short-lived realtime token query parameter.
 
 Realtime WebSocket events:
 
@@ -85,6 +92,6 @@ Realtime WebSocket events:
 - `GET /admin/analytics`
 - `GET/PATCH /admin/settings`
 
-Admin routes require an admin JWT. Seeded admin account:
+Admin routes require an active admin session or admin bearer token. Seeded admin account:
 
 - `admin@example.com` / `AdminPassword123!`
